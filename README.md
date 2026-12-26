@@ -1,0 +1,36 @@
+# Galpi
+
+English · [한국어](README.ko.md)
+
+Galpi is a planned desktop app for Windows and macOS that helps you pick up where you left off across Git projects.
+
+**Status: Design phase.** This repository contains the requirements and architecture. There is no runnable app or installer yet.
+
+## Switching projects
+
+Imagine you’re halfway through fixing a failing test when another project needs your attention. Here’s how the first release is designed to work.
+
+1. Press a shortcut and leave a one-line note on the current project, such as “Check the empty response case.”
+2. When you return, search for the project in the quick popup. Check its branch, changed files, latest commit, and pinned note.
+3. Press Enter to open the project in your editor, or use a shortcut to open a terminal in its folder.
+
+Each Git worktree gets its own notes and launch settings. The dashboard also shows recent commits, so you can retrace your steps even if you left no note.
+
+## Local data
+
+The first release will store project settings and notes locally in SQLite, without requiring an account. Galpi will read Git status without fetching from remotes or modifying repositories. Ahead counts will reflect the last known upstream state.
+
+Later releases will add tools for comparing and managing Claude Code and Codex configurations across projects.
+
+## Documentation
+
+The design documents are in Korean.
+
+- [Project overview](docs/context.md) · [Roadmap](docs/progress.md)
+- [Requirements and acceptance criteria](docs/requirements.md)
+- [Architecture](docs/architecture/overview.md) · [Data model](docs/architecture/database.md) · [Testing](docs/architecture/testing.md)
+- [Development workflow and Codex harness](docs/harness/overview.md)
+
+## License
+
+[MIT](LICENSE)
