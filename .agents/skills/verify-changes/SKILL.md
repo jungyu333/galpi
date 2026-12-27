@@ -9,4 +9,6 @@ Identify the diff, acceptance criteria, environment and available scripts. Map e
 
 Run applicable checks without fixing files or changing expectations. Capture failure causes, skipped dependencies and any generated changes. Include relevant UI observations, data preservation or before/after measurements.
 
+Use the [verification template](../../../docs/templates/verification.md) to organize the evidence and record results.
+
 Return commands and results per criterion to Main. Separate local evidence from Windows and macOS PR checks. Identify pending or unavailable checks and withhold full verification while CI is pending.
