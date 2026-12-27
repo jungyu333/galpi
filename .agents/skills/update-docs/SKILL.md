@@ -9,4 +9,6 @@ As Documenter, identify the intended audience, approved files and source of trut
 
 Edit only authorized documentation. Preserve established terms and FR/NFR references. Flag contradictory requirements for a decision instead of silently resolving them. For proposed wording only, return a draft without editing.
 
+Use the [ADR template](../../../docs/templates/adr.md) when recording a new shared architecture decision.
+
 Check relative links, anchors and consistency with related docs. Report changed paths, evidence and unresolved discrepancies to Main.
