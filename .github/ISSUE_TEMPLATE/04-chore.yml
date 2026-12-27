@@ -1,0 +1,78 @@
+name: 'Chore'
+description: 'Propose maintenance for tooling, configuration, dependencies or environments.'
+labels:
+  - 'type: chore'
+body:
+  - type: markdown
+    attributes:
+      value: 'This repository is public. Remove credentials, personal file paths, private source code and internal data from text, logs, screenshots and attachments.'
+  - type: textarea
+    id: purpose
+    attributes:
+      label: 'Purpose'
+      description: 'Explain why this work is needed.'
+    validations:
+      required: true
+  - type: textarea
+    id: requirements
+    attributes:
+      label: 'Related requirements'
+      description: 'List related FR/NFR IDs or enter N/A.'
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: 'Scope'
+      description: 'Describe the changes covered by this issue.'
+    validations:
+      required: true
+  - type: textarea
+    id: change-reason
+    attributes:
+      label: 'Reason for the change'
+      description: 'Describe the maintenance need or the trigger for the change.'
+    validations:
+      required: true
+  - type: textarea
+    id: affected-components
+    attributes:
+      label: 'Affected components'
+      description: 'Identify the tools, settings or environments affected.'
+    validations:
+      required: true
+  - type: textarea
+    id: compatibility
+    attributes:
+      label: 'Compatibility'
+      description: 'Describe compatibility requirements and how to check existing environments.'
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: 'Acceptance criteria'
+      description: 'List observable outcomes that must be met.'
+    validations:
+      required: true
+  - type: textarea
+    id: verification
+    attributes:
+      label: 'Verification plan'
+      description: 'List the tests or checks that will demonstrate the acceptance criteria.'
+    validations:
+      required: true
+  - type: textarea
+    id: dependencies
+    attributes:
+      label: 'Dependencies'
+      description: 'List related issues, prerequisites or external dependencies. Enter None if there are none.'
+    validations:
+      required: true
+  - type: textarea
+    id: completion
+    attributes:
+      label: 'Definition of done'
+      description: 'List the remaining conditions for closing this issue.'
+    validations:
+      required: true
