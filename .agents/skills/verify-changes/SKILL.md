@@ -5,6 +5,8 @@ description: Run existing checks and assess acceptance evidence for a Galpi chan
 
 # Verify changes
 
+For [project hooks](../../../docs/harness/hooks.md), distinguish handler tests, actual CLI or IDE outcomes, and sandbox denials. Never count a reminder as a completed check.
+
 Identify the diff, acceptance criteria, environment and available scripts. Map each criterion to the narrowest meaningful check. Respect AGENTS.md and docs/architecture/testing.md. For docs, inspect links and consistency. For tooling, check loading and actual behavior in isolation. Apply app checks only when available.
 
 Run applicable checks without fixing files or changing expectations. Capture failure causes, skipped dependencies and any generated changes. Include relevant UI observations, data preservation or before/after measurements.
