@@ -1,5 +1,5 @@
-import { statSync } from 'node:fs'
-import { basename, isAbsolute, relative, resolve } from 'node:path'
+import { lstatSync } from 'node:fs'
+import { basename, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import {
   gitRead, isMigration, overlapsMigrations, pathKey, releasedMigrations, stagedChanges, stagedTextContainsSecret,
 } from './git-policy.mjs'
@@ -160,6 +160,28 @@ function checkCommit(root, args) {
   return {}
 }
 
+// Walk from the trusted root without following links or junctions.
+function moveTargetKind(root, target) {
+  const path = relative(root, target)
+  if (!path) return 'directory'
+  if (isAbsolute(path) || path === '..' || path.startsWith('..' + sep)) return null
+
+  let current = root
+  try {
+    const parts = path.split(sep)
+    for (const [index, part] of parts.entries()) {
+      current = join(current, part)
+      const entry = lstatSync(current, { throwIfNoEntry: false })
+      if (!entry) return 'missing'
+      if (entry.isSymbolicLink()) return null
+      if (!entry.isDirectory()) return index === parts.length - 1 ? 'file' : null
+    }
+    return 'directory'
+  } catch {
+    return null
+  }
+}
+
 function checkGit(words, root, cwd) {
   const { operation, args, options } = gitOperation(words)
   if (options.some(option => option.startsWith('-C') || /^--(?:git-dir|work-tree)(?:=|$)/.test(option))) {
@@ -199,8 +221,10 @@ function checkGit(words, root, cwd) {
     if (separator !== -1) paths.push(...args.slice(separator + 1))
     if (operation === 'mv' && paths.length >= 2) {
       const target = resolve(cwd, paths.pop())
+      const kind = moveTargetKind(root, target)
+      if (!kind) return deny('Use a verifiable move destination inside the repository without links.')
       // A directory argument is a container, not itself a path being replaced.
-      const destinations = statSync(target, { throwIfNoEntry: false })?.isDirectory()
+      const destinations = kind === 'directory'
         ? paths.map(source => resolve(target, basename(source))) : [target]
       if (destinations.some(path => privatePath(repositoryPath(root, cwd, path)))) {
         return deny('Keep local records and credential files out of the index.')
