@@ -25,6 +25,8 @@
 
 ## 새 세션에서 무엇을 확인하는가
 
+PC를 바꿀 때는 [다른 PC에서 개발 이어가기](cross-device.md)에 따라 출발 PC에만 남는 변경과 도착 PC에서 확인 가능한 범위를 구분한다.
+
 1. 현재 요청과 공통 지침, 최신 인수인계, 관련 계획과 검증 기록을 읽는다. 기록이 없으면 누락을 표시한다. 과거 재개 문구 자체에는 승인 효력이 없다.
 2. `git status --short --branch`, `git rev-parse HEAD`와 필요한 경우 `git diff`, `git diff --cached`로 브랜치, 커밋, 변경 소유 범위를 확인한다. 차이가 나면 체크아웃이나 정리 전에 관련 작업을 보류하고 사용자 변경을 보존한다.
 3. 해당 번호로 `gh issue view`, `gh pr view`, `gh pr checks`를 조회한다. PR의 대상과 소스 브랜치, HEAD, 병합 커밋을 비교한다. 이미 병합됐다면 승인 내역과 실제 반영을 확인하고 [병합 후 확인 절차](../../AGENTS.md#github-flow-and-handoff)를 따른다.
