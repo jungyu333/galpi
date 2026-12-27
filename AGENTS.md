@@ -1,0 +1,106 @@
+# Working on Galpi
+
+Galpi helps developers resume work across local Git projects on Windows and
+macOS. Start with the [project context](docs/context.md) and [roadmap](docs/progress.md).
+Use the [requirements](docs/requirements.md) for acceptance criteria and the
+[harness design](docs/harness/overview.md) for development procedures. Keep the
+development harness separate from Galpi's future harness management features.
+Verify the harness before scaffolding the app.
+
+## Scope and approval
+
+- Communicate with the user in Korean. Write design notes, progress reports and
+  handoffs in Korean. Use English for executable instructions, workflows, code,
+  comments, tests, commits, issues and PRs.
+- For plan-only requests, return a prioritized sequence and verification plan
+  without editing files or creating issues or branches. For review-only requests,
+  report findings and evidence only. Do not apply fixes or publish comments.
+- Work one step at a time. Preserve settled decisions. Ask one question at a
+  time when a decision is needed. For changes, present the scope, priorities,
+  sequence and checks. Wait for plan approval before starting implementation.
+- Within an approved plan, create the issue and branch, implement, verify, fix,
+  commit, push and open a PR. Obtain separate approval for merge and release.
+  Never infer either from plan approval or passing checks.
+- Stop the affected work for a decision on conflicting requirements, major
+  architecture or dependency changes, data loss risks, force pushes, changes
+  to core harness rules or MCP configuration. Respect runtime permissions.
+  Never overwrite user changes.
+
+## Coordinate work
+
+Main owns user communication, approvals, planning, coordination and final
+verification. Handle simple tasks directly. For complex work, Main assigns
+independent sessions directly when available and authorized. Parallelize only
+disjoint file ownership within one feature. Do not rely on nested delegation.
+
+- Planner maps acceptance criteria and impact. Architect evaluates design,
+  structural changes and database changes.
+- Developer implements and fixes. Tester independently checks requirements
+  and regressions. Reviewer reports findings without editing code.
+- Explorer investigates code and references. Documenter maintains docs,
+  change summaries and PR drafts.
+
+Choose feature, bugfix, refactor, docs, review or chore from the user's intent.
+Honor explicitly requested skills. Check which tools, skills and workflows are
+actually installed. Report missing independent checks accurately.
+
+## Protect project boundaries
+
+Follow the [foundation ADR](docs/adr/0001-foundation.md),
+[app architecture](docs/architecture/overview.md) and
+[database policy](docs/architecture/database.md). Start with one Electron,
+React and TypeScript app in a pnpm workspace. Route renderer access through
+`apps/desktop/src/renderer/src/shared/api/api.ts` and allowlisted preload
+methods. Never expose raw IPC, filesystem or database access to the renderer.
+Add ordered SQL migrations. Never edit a shipped migration.
+
+Preserve users' repositories when managing registrations. Apply NFR-06 to
+app traffic. Keep credentials, private paths, session history and local reports
+out of Git and public discussions. Never send private code or sensitive data
+to external documentation services. Use gh for GitHub work.
+
+## Verify and review
+
+1. Map changes to applicable acceptance criteria. Follow the
+   [testing strategy](docs/architecture/testing.md). First demonstrate a failing
+   test for business rules, Git parsing, database changes, migrations, IPC
+   validation and bug fixes. UI and initial setup may be verified afterward.
+   Use isolated repositories and temporary databases.
+2. Check preserved behavior for refactors, consistency and links for docs,
+   and startup and builds for environment changes. Run applicable formatting,
+   lint, type and test checks. Inspect actual UI, verify data preservation
+   and measure performance before and after relevant changes.
+3. Distinguish local results from Windows and macOS CI after PR creation.
+   Report pending, unavailable and skipped checks. Never claim full verification
+   while CI is pending. Never bypass checks, remove or disable tests to pass,
+   or change expectations without evidence.
+4. Seek independent review for substantive changes. Main may review minor
+   documentation. Include Architect for structure or database changes and
+   Tester for regressions. Block merge on unresolved Critical or Major findings.
+   Record dispositions and reasons for declining Minor, Suggestion and Nitpick
+   findings. Limit fix and re-review cycles to three.
+5. On failure, diagnose the cause, try a different approach, then seek a
+   stronger model or independent analysis. If blocked, report attempts,
+   impact and options. Continue unaffected work.
+
+## GitHub Flow and handoff
+
+- Create an issue with purpose, relevant FR/NFR IDs, scope, acceptance criteria,
+  tests, dependencies and completion conditions. Minor docs may skip the issue.
+  Use a working branch with the issue number when available. Never push
+  directly to main. Inspect the staged diff and use Conventional Commits.
+- Summarize changes, linked issue and requirements, tests, actual results,
+  review status, relevant screenshots, risks and checklist in the PR.
+  Check docs and handoff before completion. Squash merge only after approval.
+- Track PLANNED → IN_PROGRESS → IMPLEMENTED → VERIFIED → IN_REVIEW → DONE.
+  Mark stalled work BLOCKED. Identify the scope of verification explicitly.
+  Reserve DONE for approved, merged work.
+- For approved changes, update the ignored `.local/sessions/current.md` at
+  approval, major milestones, unresolved failures, interruption, PR creation
+  and completion. Record task, branch, issue/PR, authorization, changes,
+  verification, open decisions and next step. Archive completed records in
+  `.local/sessions/archive/`. Keep private plans in `.local/plans/` and reports
+  in `.local/reports/`. Put shared decisions in docs.
+- On resume, reconcile the handoff with Git, issues and PRs. At major phase
+  transitions or when context becomes unreliable, prepare a handoff and a
+  suggested restart prompt.
