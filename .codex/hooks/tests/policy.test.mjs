@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict'
 import { execFileSync, spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import fs, { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { syncBuiltinESMExports } from 'node:module'
 import { tmpdir } from 'node:os'
 import { dirname, join, relative, sep } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
+import { preTool } from '../lib/policy.mjs'
 import { isolatedEnv } from './environment.mjs'
 
 const runner = fileURLToPath(new URL('../run.mjs', import.meta.url))
@@ -70,6 +72,44 @@ function inspect(repo, toolName, input) {
 function command(repo, input) {
   return inspect(repo, 'Bash', { command: input })
 }
+
+test('git mv checks destination scope before reading metadata', t => {
+  const repo = fixture(t)
+  const outside = join(dirname(repo.cwd), 'sibling')
+  mkdirSync(outside)
+  symlinkSync(outside, join(repo.cwd, 'link'), process.platform === 'win32' ? 'junction' : 'dir')
+
+  const reads = []
+  const mocks = ['statSync', 'lstatSync'].map(name => t.mock.method(fs, name))
+  try {
+    syncBuiltinESMExports()
+    const inspectMove = destination => preTool({
+      cwd: repo.cwd,
+      tool_name: 'Bash',
+      tool_input: { command: 'git mv -- README.md ' + destination },
+    }, repo.cwd)
+    const direct = inspectMove('../sibling')
+    const linked = inspectMove('link/nested')
+    for (const mock of mocks) {
+      for (const call of mock.mock.calls) reads.push(call.arguments[0])
+    }
+    assert.ok(!reads.includes(outside))
+    assert.ok(!reads.includes(join(repo.cwd, 'link', 'nested')))
+    deny(direct)
+    deny(linked)
+    deny(inspectMove('link'))
+    assert.deepEqual(inspectMove('new-name.md'), {})
+    assert.deepEqual(inspectMove('.'), {})
+    if (process.platform === 'win32') {
+      repo.write('existing.md', 'Destination')
+      const target = join(dirname(repo.cwd), 'REPO', 'existing.md').replaceAll('\\', '/')
+      assert.deepEqual(inspectMove('"' + target + '"'), {})
+    }
+  } finally {
+    for (const mock of mocks) mock.mock.restore()
+    syncBuiltinESMExports()
+  }
+})
 
 function patch(repo, input) {
   return inspect(repo, 'apply_patch', { patch: input })
