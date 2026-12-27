@@ -1,0 +1,94 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node -e \"const fail=()=>console.log(JSON.stringify({systemMessage:'Galpi hook unavailable. Verify manually.'}));try{const fs=require('node:fs'),p=require('node:path');if(['GIT_DIR','GIT_WORK_TREE','GIT_COMMON_DIR'].some(k=>k in process.env))throw Error();let root=fs.realpathSync(process.cwd());while(!fs.existsSync(p.join(root,'.git'))){const parent=p.dirname(root);if(parent===root)throw Error();root=parent}const git=require('node:child_process').execFileSync('git',['rev-parse','--show-toplevel'],{encoding:'utf8',stdio:'pipe',timeout:1500}).trim();const file=p.join(root,'.codex','hooks','run.mjs');if(p.relative(root,fs.realpathSync(git))||p.relative(file,fs.realpathSync(file)))throw Error();import(require('node:url').pathToFileURL(file).href).catch(fail)}catch{fail()}\"",
+            "timeout": 6
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "^(Bash|apply_patch)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node -e \"const fail=()=>console.log(JSON.stringify({systemMessage:'Galpi hook unavailable. Verify manually.'}));try{const fs=require('node:fs'),p=require('node:path');if(['GIT_DIR','GIT_WORK_TREE','GIT_COMMON_DIR'].some(k=>k in process.env))throw Error();let root=fs.realpathSync(process.cwd());while(!fs.existsSync(p.join(root,'.git'))){const parent=p.dirname(root);if(parent===root)throw Error();root=parent}const git=require('node:child_process').execFileSync('git',['rev-parse','--show-toplevel'],{encoding:'utf8',stdio:'pipe',timeout:1500}).trim();const file=p.join(root,'.codex','hooks','run.mjs');if(p.relative(root,fs.realpathSync(git))||p.relative(file,fs.realpathSync(file)))throw Error();import(require('node:url').pathToFileURL(file).href).catch(fail)}catch{fail()}\"",
+            "timeout": 6
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "^(Bash|apply_patch)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node -e \"const fail=()=>console.log(JSON.stringify({systemMessage:'Galpi hook unavailable. Verify manually.'}));try{const fs=require('node:fs'),p=require('node:path');if(['GIT_DIR','GIT_WORK_TREE','GIT_COMMON_DIR'].some(k=>k in process.env))throw Error();let root=fs.realpathSync(process.cwd());while(!fs.existsSync(p.join(root,'.git'))){const parent=p.dirname(root);if(parent===root)throw Error();root=parent}const git=require('node:child_process').execFileSync('git',['rev-parse','--show-toplevel'],{encoding:'utf8',stdio:'pipe',timeout:1500}).trim();const file=p.join(root,'.codex','hooks','run.mjs');if(p.relative(root,fs.realpathSync(git))||p.relative(file,fs.realpathSync(file)))throw Error();import(require('node:url').pathToFileURL(file).href).catch(fail)}catch{fail()}\"",
+            "timeout": 6
+          }
+        ]
+      }
+    ],
+    "PreCompact": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node -e \"const fail=()=>console.log(JSON.stringify({systemMessage:'Galpi hook unavailable. Verify manually.'}));try{const fs=require('node:fs'),p=require('node:path');if(['GIT_DIR','GIT_WORK_TREE','GIT_COMMON_DIR'].some(k=>k in process.env))throw Error();let root=fs.realpathSync(process.cwd());while(!fs.existsSync(p.join(root,'.git'))){const parent=p.dirname(root);if(parent===root)throw Error();root=parent}const git=require('node:child_process').execFileSync('git',['rev-parse','--show-toplevel'],{encoding:'utf8',stdio:'pipe',timeout:1500}).trim();const file=p.join(root,'.codex','hooks','run.mjs');if(p.relative(root,fs.realpathSync(git))||p.relative(file,fs.realpathSync(file)))throw Error();import(require('node:url').pathToFileURL(file).href).catch(fail)}catch{fail()}\"",
+            "timeout": 6
+          }
+        ]
+      }
+    ],
+    "PostCompact": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node -e \"const fail=()=>console.log(JSON.stringify({systemMessage:'Galpi hook unavailable. Verify manually.'}));try{const fs=require('node:fs'),p=require('node:path');if(['GIT_DIR','GIT_WORK_TREE','GIT_COMMON_DIR'].some(k=>k in process.env))throw Error();let root=fs.realpathSync(process.cwd());while(!fs.existsSync(p.join(root,'.git'))){const parent=p.dirname(root);if(parent===root)throw Error();root=parent}const git=require('node:child_process').execFileSync('git',['rev-parse','--show-toplevel'],{encoding:'utf8',stdio:'pipe',timeout:1500}).trim();const file=p.join(root,'.codex','hooks','run.mjs');if(p.relative(root,fs.realpathSync(git))||p.relative(file,fs.realpathSync(file)))throw Error();import(require('node:url').pathToFileURL(file).href).catch(fail)}catch{fail()}\"",
+            "timeout": 6
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node -e \"const fail=()=>console.log(JSON.stringify({systemMessage:'Galpi hook unavailable. Verify manually.'}));try{const fs=require('node:fs'),p=require('node:path');if(['GIT_DIR','GIT_WORK_TREE','GIT_COMMON_DIR'].some(k=>k in process.env))throw Error();let root=fs.realpathSync(process.cwd());while(!fs.existsSync(p.join(root,'.git'))){const parent=p.dirname(root);if(parent===root)throw Error();root=parent}const git=require('node:child_process').execFileSync('git',['rev-parse','--show-toplevel'],{encoding:'utf8',stdio:'pipe',timeout:1500}).trim();const file=p.join(root,'.codex','hooks','run.mjs');if(p.relative(root,fs.realpathSync(git))||p.relative(file,fs.realpathSync(file)))throw Error();import(require('node:url').pathToFileURL(file).href).catch(fail)}catch{fail()}\"",
+            "timeout": 6
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node -e \"const fail=()=>console.log(JSON.stringify({systemMessage:'Galpi hook unavailable. Verify manually.'}));try{const fs=require('node:fs'),p=require('node:path');if(['GIT_DIR','GIT_WORK_TREE','GIT_COMMON_DIR'].some(k=>k in process.env))throw Error();let root=fs.realpathSync(process.cwd());while(!fs.existsSync(p.join(root,'.git'))){const parent=p.dirname(root);if(parent===root)throw Error();root=parent}const git=require('node:child_process').execFileSync('git',['rev-parse','--show-toplevel'],{encoding:'utf8',stdio:'pipe',timeout:1500}).trim();const file=p.join(root,'.codex','hooks','run.mjs');if(p.relative(root,fs.realpathSync(git))||p.relative(file,fs.realpathSync(file)))throw Error();import(require('node:url').pathToFileURL(file).href).catch(fail)}catch{fail()}\"",
+            "timeout": 2
+          }
+        ]
+      }
+    ],
+    "SubagentStop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node -e \"const fail=()=>console.log(JSON.stringify({systemMessage:'Galpi hook unavailable. Verify manually.'}));try{const fs=require('node:fs'),p=require('node:path');if(['GIT_DIR','GIT_WORK_TREE','GIT_COMMON_DIR'].some(k=>k in process.env))throw Error();let root=fs.realpathSync(process.cwd());while(!fs.existsSync(p.join(root,'.git'))){const parent=p.dirname(root);if(parent===root)throw Error();root=parent}const git=require('node:child_process').execFileSync('git',['rev-parse','--show-toplevel'],{encoding:'utf8',stdio:'pipe',timeout:1500}).trim();const file=p.join(root,'.codex','hooks','run.mjs');if(p.relative(root,fs.realpathSync(git))||p.relative(file,fs.realpathSync(file)))throw Error();import(require('node:url').pathToFileURL(file).href).catch(fail)}catch{fail()}\"",
+            "timeout": 6
+          }
+        ]
+      }
+    ]
+  }
+}

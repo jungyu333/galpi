@@ -65,7 +65,7 @@ GitHub Flow와 Conventional Commits를 사용한다. Issue 번호를 포함한 �
 - Issue 유형은 Feature, Bug Report, Refactor, Chore, Documentation이다. 목적, 관련 요구사항, 범위, 수용 기준, 테스트, 의존 작업과 완료 조건을 기록한다.
 - PR은 요약, 관련 Issue 및 FR/NFR, 변경, 테스트, 실제 검증, 리뷰 결과, 화면 자료, 위험과 체크리스트를 포함한다.
 - Labels는 유형·우선순위·영역·OS·상태로 분류한다. Milestones는 Foundation, Phase 1A, Phase 1B, Phase 2~5로 두며 마감일은 지정하지 않는다.
-- Codex Hooks는 지원 범위 안에서 맥락 복원, 작업 전후 검사, 압축 전 저장과 종료 확인에 사용한다. main 직접 반영, 배포된 SQL 수정, 비밀 정보 커밋을 보호한다. 실제 차단 여부를 시험한다.
+- Codex Hooks는 [운영 및 검증 절차](hooks.md)에 따라 지원 이벤트를 확인하고 쓴다. SessionStart와 압축 이벤트는 맥락을 안내한다. PreCompact는 저장하지 않는다. 확인된 PreToolUse 도구 호출에서만 거부를 차단으로 기록한다. main 직접 Push, 배포된 SQL 수정, 민감정보 등록은 격리 저장소에서 시험한다.
 - 앱 초기화 후 TypeScript strict, ESLint, Prettier, EditorConfig를 적용한다. Husky와 lint-staged로 커밋 전 변경 파일 검사, 커밋 메시지 형식 검사, Push 전 타입과 관련 테스트를 연결한다. GitHub Actions에서 Windows와 macOS 검증을 수행한다.
 - MCP는 Context7으로 시작하고 GitHub 작업에는 gh를 쓴다. 개인 인증 정보는 Git에 저장하지 않는다. 외부 문서 조회에 업무 코드와 민감 정보를 전달하지 않는다.
 
