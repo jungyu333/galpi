@@ -67,14 +67,14 @@ GitHub Flow와 Conventional Commits를 사용한다. Issue 번호를 포함한 �
 - Labels는 유형·우선순위·영역·OS·상태로 분류한다. Milestones는 Foundation, Phase 1A, Phase 1B, Phase 2~5로 두며 마감일은 지정하지 않는다.
 - Codex Hooks는 [운영 및 검증 절차](hooks.md)에 따라 지원 이벤트를 확인하고 쓴다. SessionStart와 압축 이벤트는 맥락을 안내한다. PreCompact는 저장하지 않는다. 확인된 PreToolUse 도구 호출에서만 거부를 차단으로 기록한다. main 직접 Push, 배포된 SQL 수정, 민감정보 등록은 격리 저장소에서 시험한다.
 - 앱 초기화 후 TypeScript strict, ESLint, Prettier, EditorConfig를 적용한다. Husky와 lint-staged로 커밋 전 변경 파일 검사, 커밋 메시지 형식 검사, Push 전 타입과 관련 테스트를 연결한다. GitHub Actions에서 Windows와 macOS 검증을 수행한다.
-- MCP는 Context7으로 시작하고 GitHub 작업에는 gh를 쓴다. 개인 인증 정보는 Git에 저장하지 않는다. 외부 문서 조회에 업무 코드와 민감 정보를 전달하지 않는다.
+- MCP는 [Context7 운영 기준](context7.md)에 따라 필요할 때 공개 라이브러리 문서를 조회하는 데 사용하고, GitHub 작업에는 `gh`를 쓴다. 개인 인증 정보는 Git에 저장하지 않는다. 외부 문서 질의에 업무 코드, 사용자 요청, 개인 경로와 민감 정보를 전달하지 않는다. 개발 에이전트 도구의 통신은 갈피 앱의 NFR-06 범위와 구분한다.
 
 ## 구축 및 버전 관리
 
 1. 문서와 개발 환경을 확인하고 Codex 모델, 서브에이전트, Hooks, MCP 지원 범위를 검증한다.
 2. 공통 규칙, 설정, 역할별 에이전트 7개, 스킬 10개, 워크플로우 6개를 구성한다.
 3. 진행 기록과 세션 복원 절차, 계획·ADR·검증 결과 템플릿을 마련한다. [다른 PC에서 작업을 재개](cross-device.md)할 때는 공유된 커밋과 이슈·PR을 대조한다.
-4. Hooks, Context7, gh, GitHub 템플릿과 분류 체계를 연결한다.
+4. Hooks, Context7, gh, GitHub 템플릿과 분류 체계를 연결한다. Context7의 설정·실제 호출·정보 경계 검증 결과는 각각 기록한다.
 5. 계획 승인, 리뷰 전용 요청, 스킬 선택, 역할 호출, 오류 복구, 권한 제한, 맥락 복원, 언어 정책을 시험한다.
 6. 사용자 검토와 병합 후 첫 버전 harness-v0.1.0을 확정하고 앱 뼈대로 넘어간다.
 
