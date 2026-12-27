@@ -87,6 +87,9 @@ to external documentation services. Use gh for GitHub work.
 
 ## GitHub Flow and handoff
 
+- Write issue and PR bodies in English without emoji. Use short section headings
+  and concise bullets with one point per item. Use task lists for completion
+  status and tables for comparisons. Omit sections that do not apply.
 - Create an issue with purpose, relevant FR/NFR IDs, scope, acceptance criteria,
   tests, dependencies and completion conditions. Minor docs may skip the issue.
   Use a working branch with the issue number when available. Never push
