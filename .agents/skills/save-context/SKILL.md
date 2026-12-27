@@ -5,7 +5,7 @@ description: Record or prepare a private Galpi checkpoint, pause summary or hand
 
 # Save session context
 
-Treat [hook reminders](../../../docs/harness/hooks.md) as advisory. They neither save a checkpoint nor establish approval. Check the latest record against Git even after compaction.
+Record checkpoints explicitly. After compaction, reconcile the latest record with Git and confirm the approval boundary.
 
 Reconcile the existing handoff with Git status, current branch, issue and PR when available. Mark unknown state explicitly. Follow AGENTS.md status definitions. For plan-only, review-only or draft requests, do not write a checkpoint.
 
