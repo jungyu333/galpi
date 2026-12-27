@@ -40,9 +40,22 @@ disjoint file ownership within one feature. Do not rely on nested delegation.
 - Explorer investigates code and references. Documenter maintains docs,
   change summaries and PR drafts.
 
-Choose feature, bugfix, refactor, docs, review or chore from the user's intent.
+Follow the workflow matching the user's intent. Plan-only requests stop
+after planning. For findings alone use [review](docs/workflows/review.md).
+For changes choose [feature](docs/workflows/feature.md) for new behavior,
+[bugfix](docs/workflows/bugfix.md) for defects, [refactor](docs/workflows/refactor.md)
+for behavior-preserving changes, [docs](docs/workflows/docs.md) for documentation
+or [chore](docs/workflows/chore.md) for tooling and maintenance.
 Honor explicitly requested skills. Check which tools, skills and workflows are
 actually installed. Report missing independent checks accurately.
+
+Main uses `plan-task` to define scope and checks. After approval, record
+the checkpoint, create the issue and branch, and assign work. Before
+publication, use `verify-changes` and follow the [review procedure](docs/workflows/review.md).
+Use a separate read-only session for important changes as defined there,
+even when the changes are instructions or documentation. If unavailable,
+report the gap and pause publication. After verification and review,
+use `commit-changes` and `create-pr`, then check CI and report to the user.
 
 ## Protect project boundaries
 
@@ -97,6 +110,15 @@ to external documentation services. Use gh for GitHub work.
 - Summarize changes, linked issue and requirements, tests, actual results,
   review status, relevant screenshots, risks and checklist in the PR.
   Check docs and handoff before completion. Squash merge only after approval.
+- After the approved merge, confirm the merged PR and its exact head. Update
+  local main by fast-forward only. Verify the squash commit is on main and
+  compare its changes with the reviewed branch, accounting for base updates.
+  Stop cleanup on discrepancies, local work, another checkout of the branch
+  or unexpected branch tips. Remove only the matching local and remote work
+  branches if still present. Require the reviewed tip to match at deletion
+  time for each branch. If this cannot be guaranteed, leave the branch
+  intact and report it. Prune stale remote references and verify branch
+  and working tree status. Never delete main or discard unmerged work.
 - Track PLANNED → IN_PROGRESS → IMPLEMENTED → VERIFIED → IN_REVIEW → DONE.
   Mark stalled work BLOCKED. Identify the scope of verification explicitly.
   Reserve DONE for approved, merged work.
