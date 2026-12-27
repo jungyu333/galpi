@@ -9,6 +9,8 @@ Reconcile the existing handoff with Git status, current branch, issue and PR whe
 
 Follow the [session procedures](../../../docs/harness/sessions.md) when saving, archiving or restoring context. Use the [session template](../../../docs/templates/session.md) for checkpoints.
 
+For a PC transition, follow the [cross-device recovery procedure](../../../docs/harness/cross-device.md). Use the [shared handoff template](../../../docs/templates/handoff.md) for information safe to publish. Keep private records separate and publish only within the approved scope.
+
 For authorized saves, confirm .local/sessions/current.md is ignored and untracked before writing. Preserve prior work. Archive completed records under .local/sessions/archive/ without overwriting older entries. Keep private plans in .local/plans/ and reports in .local/reports/. Never stage these files.
 
 Record in Korean the task, status, branch, issue and PR, approvals, changes, checks and gaps, open decisions and next step. Exclude credentials. Verify the saved content and Git exclusion. Supply a restart prompt at a session transition. Reserve DONE for approved and merged work.
