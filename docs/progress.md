@@ -1,6 +1,6 @@
 # 갈피 개발 로드맵
 
-**현재 단계는 개발 준비다.** 1단계의 제품 요구사항과 핵심 아키텍처를 정리했다. 개발용 하네스의 공통 지침, 역할 7개와 스킬 10개를 구성하고 [작업 유형별 절차](../AGENTS.md#coordinate-work)를 연결했다. [세션 저장과 복원 절차](harness/sessions.md)와 세션·계획·ADR·검증 결과 양식을 마련했다. [Context7 MCP](harness/context7.md)와 [GitHub 이슈·PR 템플릿](harness/github.md)을 추가하고 분류 체계를 등록했다. **Phase 9 전체 통합 검증을 진행 중이다.** 검증 항목과 환경별 판정은 [통합 검증 절차](harness/integration-testing.md)를 따른다. GitHub 작성 화면과 자동 라벨은 실제 브라우저에서 확인하고, API로 조회한 결과와 구분한다. macOS 검증은 남아 있다. 앱 초기화는 하네스 통합 검증 이후에 진행한다. 기능별 완료 여부는 [요구사항](requirements.md)에서 관리한다.
+**현재 단계는 개발 준비다.** 1단계의 제품 요구사항과 핵심 아키텍처를 정리했다. 개발용 하네스의 공통 지침, 역할 7개와 스킬 10개를 구성하고 [작업 유형별 절차](../AGENTS.md#coordinate-work)를 연결했다. [세션 저장과 복원 절차](harness/sessions.md)와 세션·계획·ADR·검증 결과 양식을 마련했다. [Context7 MCP](harness/context7.md)와 [GitHub 이슈·PR 템플릿](harness/github.md)을 추가하고 분류 체계를 등록했다. Phase 9에서 [통합 검증 절차](harness/integration-testing.md)를 정리했다. Phase 9.5에서는 [실행 환경 문제 해결](harness/troubleshooting.md) 절차에 따라 실제 훅 실행과 GitHub 작성 화면을 점검한다. GitHub 작성 화면과 자동 라벨은 실제 브라우저에서 확인하고, API로 조회한 결과와 구분한다. macOS 검증은 남아 있다. 앱 초기화는 하네스 통합 검증 이후에 진행한다. 기능별 완료 여부는 [요구사항](requirements.md)에서 관리한다.
 
 [새 PC 준비](development/setup.md) 후 [PC 간 복원 절차](harness/cross-device.md)를 따라 공유된 작업을 찾을 수 있다. 다른 PC에만 남은 변경과 개인 세션 기록은 자동으로 전송되지 않는다. 프로젝트에 [Codex Hooks](harness/hooks.md)를 추가했다. 실행 환경별 신뢰 상태와 실제 검증 범위를 확인해야 한다.
 
