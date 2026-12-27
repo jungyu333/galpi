@@ -1,8 +1,8 @@
 # 갈피 개발 로드맵
 
-**현재 단계는 개발 준비다.** 1단계의 제품 요구사항과 핵심 아키텍처를 정리했다. 개발용 하네스의 공통 지침, 역할 7개와 스킬 10개를 구성하고 [작업 유형별 절차](../AGENTS.md#coordinate-work)를 연결했다. [세션 저장과 복원 절차](harness/sessions.md)와 세션·계획·ADR·검증 결과 양식을 마련했다. [Context7 MCP](harness/context7.md)와 [GitHub 이슈·PR 템플릿](harness/github.md)을 추가하고 분류 체계를 등록했다. **Phase 9 전체 통합 검증을 진행 중이다.** 검증 항목과 환경별 판정은 [통합 검증 절차](harness/integration-testing.md)를 따른다. GitHub 작성 화면과 자동 라벨은 실제 브라우저에서 확인하고, API로 조회한 결과와 구분한다. macOS 검증은 남아 있다. 앱 초기화는 하네스 통합 검증 이후에 진행한다. 기능별 완료 여부는 [요구사항](requirements.md)에서 관리한다.
+**현재 단계는 개발 준비다.** 1단계의 제품 요구사항과 핵심 아키텍처를 정리했다. 개발용 하네스의 공통 지침, 역할 7개와 스킬 10개를 구성하고 [작업 유형별 절차](../AGENTS.md#coordinate-work)를 연결했다. [세션 저장과 복원 절차](harness/sessions.md)와 세션·계획·ADR·검증 결과 양식을 마련했다. [Context7 MCP](harness/context7.md)와 [GitHub 이슈·PR 템플릿](harness/github.md)을 추가하고 분류 체계를 등록했다. **Phase 9 전체 통합 검증을 진행 중이다.** 검증 항목과 환경별 판정은 [통합 검증 절차](harness/integration-testing.md)를 따른다. GitHub 작업은 `gh`로 수행하고 양식과 결과를 대조한다. macOS 검증은 남아 있다. 앱 초기화는 하네스 통합 검증 이후에 진행한다. 기능별 완료 여부는 [요구사항](requirements.md)에서 관리한다.
 
-[새 PC 준비](development/setup.md) 후 [PC 간 복원 절차](harness/cross-device.md)를 따라 공유된 작업을 찾을 수 있다. 다른 PC에만 남은 변경과 개인 세션 기록은 자동으로 전송되지 않는다. 프로젝트에 [Codex Hooks](harness/hooks.md)를 추가했다. 실행 환경별 신뢰 상태와 실제 검증 범위를 확인해야 한다.
+[새 PC 준비](development/setup.md) 후 [PC 간 복원 절차](harness/cross-device.md)를 따라 공유된 작업을 찾을 수 있다. 다른 PC에만 남은 변경과 개인 세션 기록은 자동으로 전송되지 않는다. 개발 하네스는 [수동 점검과 격리 회귀 검사](harness/hooks.md)를 사용한다. 프로젝트 훅은 자동으로 실행되지 않는다.
 
 ## 개발 순서
 
@@ -24,7 +24,7 @@
 
 ## 구현 단계별 검토 사항
 
-- **개발 준비** — Codex의 역할별 모델, 훅, 스킬, 외부 도구 지원 범위를 검증한다.
+- **개발 준비** — Codex의 역할별 모델, 스킬, 외부 도구 지원 범위를 검증한다.
 - **P1** — 화면 설계, 키보드 조작, 접근성, 다국어 범위, 기본 단축키, 지원 에디터와 터미널을 정한다. WSL 내부 경로에는 미지원 안내를 제공한다.
 - **P2** — Windows 서명 및 업데이트 조건, macOS 서명·공증, 오류 수집 서비스를 확인한다. [Electron 서명 문서](https://www.electronjs.org/docs/latest/tutorial/code-signing), [electron-builder 업데이트 문서](https://www.electron.build/docs/features/auto-update), [Apple Developer ID](https://developer.apple.com/support/developer-id)를 기준으로 배포 조건을 검토한다.
 - **2단계** — 두 코딩 도구의 대화 기록 형식, 이어 열기 명령, 훅·서브에이전트·스킬의 차이를 공식 문서와 실제 실행으로 확인한다.

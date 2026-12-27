@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { execFileSync, spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
@@ -8,9 +8,13 @@ import { fileURLToPath } from 'node:url'
 import { isolatedEnv } from './environment.mjs'
 
 const runner = fileURLToPath(new URL('../run.mjs', import.meta.url))
-const config = JSON.parse(readFileSync(new URL('../../hooks.json', import.meta.url), 'utf8'))
+const config = JSON.parse(readFileSync(new URL('./launcher.fixture.json', import.meta.url), 'utf8'))
 
-test('HK-29: configured commands report root failures without leaking diagnostics', t => {
+test('the project does not register automatic hooks', () => {
+  assert.equal(existsSync(new URL('../../hooks.json', import.meta.url)), false)
+})
+
+test('HK-29: fixture commands report root failures without leaking diagnostics', t => {
   const cwd = mkdtempSync(join(realpathSync(tmpdir()), 'galpi PRIVATE_MARKER-'))
   t.after(() => rmSync(cwd, { recursive: true }))
   const commands = Object.values(config.hooks).map(group => group[0].hooks[0].command)

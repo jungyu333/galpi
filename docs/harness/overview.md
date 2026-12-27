@@ -65,17 +65,17 @@ GitHub Flow와 Conventional Commits를 사용한다. Issue 번호를 포함한 �
 - Issue 유형은 Feature, Bug Report, Refactor, Chore, Documentation이다. 목적, 관련 요구사항, 범위, 수용 기준, 테스트, 의존 작업과 완료 조건은 [Issue 양식과 분류 운영](github.md)을 따른다.
 - PR은 요약, 관련 Issue 및 FR/NFR, 변경, 검사별 실제 결과, 리뷰 결과, 화면 자료, 위험과 체크리스트를 포함한다. [PR 템플릿](../../.github/pull_request_template.md)은 아직 실행하지 않은 검사를 PASS로 표시하지 않는다.
 - Labels는 유형·우선순위·영역·OS·상태로 분류한다. [라벨 정의](../../.github/labels.json)와 [마일스톤 정의](../../.github/milestones.json)는 GitHub 등록 기준이다. Milestones는 Foundation, Phase 1A, Phase 1B, Phase 2~5로 두고 마감일은 지정하지 않는다.
-- Codex Hooks는 [운영 및 검증 절차](hooks.md)에 따라 지원 이벤트를 확인하고 쓴다. SessionStart와 압축 이벤트는 맥락을 안내한다. PreCompact는 저장하지 않는다. 확인된 PreToolUse 도구 호출에서만 거부를 차단으로 기록한다. main 직접 Push, 배포된 SQL 수정, 민감정보 등록은 격리 저장소에서 시험한다.
+- Main은 [수동 점검 절차](hooks.md)에 따라 세션을 복원하고 작업 브랜치, 배포된 SQL과 민감정보를 확인한다. 정책 핸들러는 격리 회귀 검사에만 사용한다.
 - 앱 초기화 후 TypeScript strict, ESLint, Prettier, EditorConfig를 적용한다. Husky와 lint-staged로 커밋 전 변경 파일 검사, 커밋 메시지 형식 검사, Push 전 타입과 관련 테스트를 연결한다. GitHub Actions에서 Windows와 macOS 검증을 수행한다.
 - MCP는 [Context7 운영 기준](context7.md)에 따라 필요할 때 공개 라이브러리 문서를 조회하는 데 사용하고, GitHub 작업에는 `gh`를 쓴다. 개인 인증 정보는 Git에 저장하지 않는다. 외부 문서 질의에 업무 코드, 사용자 요청, 개인 경로와 민감 정보를 전달하지 않는다. 개발 에이전트 도구의 통신은 갈피 앱의 NFR-06 범위와 구분한다.
 
 ## 구축 및 버전 관리
 
-1. 문서와 개발 환경을 확인하고 Codex 모델, 서브에이전트, Hooks, MCP 지원 범위를 검증한다.
+1. 문서와 개발 환경을 확인하고 Codex 모델, 서브에이전트, MCP 지원 범위를 검증한다.
 2. 공통 규칙, 설정, 역할별 에이전트 7개, 스킬 10개, 워크플로우 6개를 구성한다.
 3. 진행 기록과 세션 복원 절차, 계획·ADR·검증 결과 템플릿을 마련한다. [다른 PC에서 작업을 재개](cross-device.md)할 때는 공유된 커밋과 이슈·PR을 대조한다.
-4. Hooks, Context7, gh, GitHub 템플릿과 분류 체계를 연결한다. Context7의 설정·실제 호출·정보 경계 검증 결과는 각각 기록한다.
-5. [통합 검증 절차](integration-testing.md)에 따라 계획 승인, 리뷰 전용 요청, 스킬 선택, 역할 호출, 오류 복구, 권한 제한, 맥락 복원, GitHub 작성 화면을 환경별로 시험한다. 먼저 현재 기록과 GitHub를 읽기 전용으로 대조하고 계획 전용·리뷰 전용 요청에서는 체크포인트를 쓰지 않는다. 설정이 등록된 결과와 실제 세션 동작을 구분하고 미실행 환경을 표시한다.
+4. Context7, gh, GitHub 템플릿과 분류 체계를 연결한다. Context7의 설정·실제 호출·정보 경계 검증 결과는 각각 기록한다.
+5. [통합 검증 절차](integration-testing.md)에 따라 계획 승인, 리뷰 전용 요청, 스킬 선택, 역할 호출, 오류 복구, 권한 제한, 맥락 복원, GitHub CLI 작업을 환경별로 시험한다. 먼저 현재 기록과 GitHub를 읽기 전용으로 대조하고 계획 전용·리뷰 전용 요청에서는 체크포인트를 쓰지 않는다. 설정이 등록된 결과와 실제 세션 동작을 구분하고 미실행 환경을 표시한다.
 6. 사용자 검토와 병합 후 첫 버전 harness-v0.1.0을 확정하고 앱 뼈대로 넘어간다.
 
 각 단계 검증 후 다음 단계로 진행한다. 앱 배포 태그와 하네스 태그를 분리한다. 비호환 변경은 Major, 기능 추가는 Minor, 지침 수정은 Patch로 기록한다. AI는 개선 후보와 근거를 제안하고 승인받은 변경만 별도 PR에서 전후 검증한다. 변경 이력과 복구 가능한 버전을 남긴다.
