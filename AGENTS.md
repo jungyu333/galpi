@@ -71,6 +71,8 @@ to external documentation services. Use gh for GitHub work.
    lint, type and test checks. Inspect actual UI, verify data preservation
    and measure performance before and after relevant changes.
 3. Distinguish local results from Windows and macOS CI after PR creation.
+   Once the app is scaffolded, verify the build and run the full unit,
+   component and integration test suites on both Windows and macOS for every PR.
    Report pending, unavailable and skipped checks. Never claim full verification
    while CI is pending. Never bypass checks, remove or disable tests to pass,
    or change expectations without evidence.
