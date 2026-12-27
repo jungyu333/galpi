@@ -1,0 +1,9 @@
+[
+  {"title": "Foundation", "description": "Set up the development harness, desktop scaffold, local database and CI."},
+  {"title": "Phase 1A", "description": "Register Git projects, inspect status and resume work across projects."},
+  {"title": "Phase 1B", "description": "Validate installation, updates, diagnostics, backup and recovery."},
+  {"title": "Phase 2", "description": "Compare, version and apply harness settings across projects."},
+  {"title": "Phase 3", "description": "Offer optional AI assistance with per-project consent."},
+  {"title": "Phase 4", "description": "Configure workflows and test hooks in isolated copies."},
+  {"title": "Phase 5", "description": "Explore additional integrations, notifications and mobile access."}
+]

@@ -62,9 +62,9 @@ AGENTS.md에는 공통 원칙, .codex/agents에는 역할, .agents/skills에는 
 
 GitHub Flow와 Conventional Commits를 사용한다. Issue 번호를 포함한 작업 브랜치에서 PR을 만들고 승인 후 Squash Merge한다. 사소한 문서 수정은 Issue를 생략할 수 있다.
 
-- Issue 유형은 Feature, Bug Report, Refactor, Chore, Documentation이다. 목적, 관련 요구사항, 범위, 수용 기준, 테스트, 의존 작업과 완료 조건을 기록한다.
-- PR은 요약, 관련 Issue 및 FR/NFR, 변경, 테스트, 실제 검증, 리뷰 결과, 화면 자료, 위험과 체크리스트를 포함한다.
-- Labels는 유형·우선순위·영역·OS·상태로 분류한다. Milestones는 Foundation, Phase 1A, Phase 1B, Phase 2~5로 두며 마감일은 지정하지 않는다.
+- Issue 유형은 Feature, Bug Report, Refactor, Chore, Documentation이다. 목적, 관련 요구사항, 범위, 수용 기준, 테스트, 의존 작업과 완료 조건은 [Issue 양식과 분류 운영](github.md)을 따른다.
+- PR은 요약, 관련 Issue 및 FR/NFR, 변경, 검사별 실제 결과, 리뷰 결과, 화면 자료, 위험과 체크리스트를 포함한다. [PR 템플릿](../../.github/pull_request_template.md)은 아직 실행하지 않은 검사를 PASS로 표시하지 않는다.
+- Labels는 유형·우선순위·영역·OS·상태로 분류한다. [라벨 정의](../../.github/labels.json)와 [마일스톤 정의](../../.github/milestones.json)는 GitHub 등록 기준이다. Milestones는 Foundation, Phase 1A, Phase 1B, Phase 2~5로 두고 마감일은 지정하지 않는다.
 - Codex Hooks는 [운영 및 검증 절차](hooks.md)에 따라 지원 이벤트를 확인하고 쓴다. SessionStart와 압축 이벤트는 맥락을 안내한다. PreCompact는 저장하지 않는다. 확인된 PreToolUse 도구 호출에서만 거부를 차단으로 기록한다. main 직접 Push, 배포된 SQL 수정, 민감정보 등록은 격리 저장소에서 시험한다.
 - 앱 초기화 후 TypeScript strict, ESLint, Prettier, EditorConfig를 적용한다. Husky와 lint-staged로 커밋 전 변경 파일 검사, 커밋 메시지 형식 검사, Push 전 타입과 관련 테스트를 연결한다. GitHub Actions에서 Windows와 macOS 검증을 수행한다.
 - MCP는 [Context7 운영 기준](context7.md)에 따라 필요할 때 공개 라이브러리 문서를 조회하는 데 사용하고, GitHub 작업에는 `gh`를 쓴다. 개인 인증 정보는 Git에 저장하지 않는다. 외부 문서 질의에 업무 코드, 사용자 요청, 개인 경로와 민감 정보를 전달하지 않는다. 개발 에이전트 도구의 통신은 갈피 앱의 NFR-06 범위와 구분한다.

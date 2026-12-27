@@ -1,0 +1,78 @@
+name: 'Feature'
+description: 'Propose a new capability or an improvement to existing behavior.'
+labels:
+  - 'type: feature'
+body:
+  - type: markdown
+    attributes:
+      value: 'This repository is public. Remove credentials, personal file paths, private source code and internal data from text, logs, screenshots and attachments.'
+  - type: textarea
+    id: purpose
+    attributes:
+      label: 'Purpose'
+      description: 'Explain why this work is needed.'
+    validations:
+      required: true
+  - type: textarea
+    id: requirements
+    attributes:
+      label: 'Related requirements'
+      description: 'List related FR/NFR IDs or enter N/A.'
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: 'Scope'
+      description: 'Describe the changes covered by this issue.'
+    validations:
+      required: true
+  - type: textarea
+    id: scenario
+    attributes:
+      label: 'User scenario'
+      description: 'Describe who needs the change and when they would use it.'
+    validations:
+      required: true
+  - type: textarea
+    id: expected-behavior
+    attributes:
+      label: 'Expected behavior'
+      description: 'Describe what the user should see or be able to do.'
+    validations:
+      required: true
+  - type: textarea
+    id: out-of-scope
+    attributes:
+      label: 'Out of scope'
+      description: 'List work that this issue excludes, or enter None.'
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: 'Acceptance criteria'
+      description: 'List observable outcomes that must be met.'
+    validations:
+      required: true
+  - type: textarea
+    id: verification
+    attributes:
+      label: 'Verification plan'
+      description: 'List the tests or checks that will demonstrate the acceptance criteria.'
+    validations:
+      required: true
+  - type: textarea
+    id: dependencies
+    attributes:
+      label: 'Dependencies'
+      description: 'List related issues, prerequisites or external dependencies. Enter None if there are none.'
+    validations:
+      required: true
+  - type: textarea
+    id: completion
+    attributes:
+      label: 'Definition of done'
+      description: 'List the remaining conditions for closing this issue.'
+    validations:
+      required: true

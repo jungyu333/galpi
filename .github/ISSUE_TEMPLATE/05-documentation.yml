@@ -1,0 +1,78 @@
+name: 'Documentation'
+description: 'Propose new documentation or improvements to existing documentation.'
+labels:
+  - 'type: docs'
+body:
+  - type: markdown
+    attributes:
+      value: 'This repository is public. Remove credentials, personal file paths, private source code and internal data from text, logs, screenshots and attachments.'
+  - type: textarea
+    id: purpose
+    attributes:
+      label: 'Purpose'
+      description: 'Explain why this work is needed.'
+    validations:
+      required: true
+  - type: textarea
+    id: requirements
+    attributes:
+      label: 'Related requirements'
+      description: 'List related FR/NFR IDs or enter N/A.'
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: 'Scope'
+      description: 'Describe the changes covered by this issue.'
+    validations:
+      required: true
+  - type: textarea
+    id: affected-documents
+    attributes:
+      label: 'Affected documents'
+      description: 'Give document titles or repository-relative links.'
+    validations:
+      required: true
+  - type: textarea
+    id: revision-reason
+    attributes:
+      label: 'Reason for the revision'
+      description: 'Identify what is missing, incorrect or unclear.'
+    validations:
+      required: true
+  - type: textarea
+    id: references
+    attributes:
+      label: 'Supporting references'
+      description: 'Link public sources or related issues, or enter None.'
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: 'Acceptance criteria'
+      description: 'List observable outcomes that must be met.'
+    validations:
+      required: true
+  - type: textarea
+    id: verification
+    attributes:
+      label: 'Verification plan'
+      description: 'List the tests or checks that will demonstrate the acceptance criteria.'
+    validations:
+      required: true
+  - type: textarea
+    id: dependencies
+    attributes:
+      label: 'Dependencies'
+      description: 'List related issues, prerequisites or external dependencies. Enter None if there are none.'
+    validations:
+      required: true
+  - type: textarea
+    id: completion
+    attributes:
+      label: 'Definition of done'
+      description: 'List the remaining conditions for closing this issue.'
+    validations:
+      required: true
