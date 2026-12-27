@@ -1,0 +1,97 @@
+import { mkdtemp, realpath, rm } from 'node:fs/promises'
+import { createServer } from 'node:http'
+import { once } from 'node:events'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
+import { _electron as electron, type ElectronApplication } from 'playwright'
+import { expect, test } from 'vitest'
+
+test('isolates concurrent windows and exposes no system bridge', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'galpi integration-'))
+  const running: ElectronApplication[] = []
+  async function launch() {
+    const desktop = await electron.launch({
+      args: [resolve('out/test/main/index.js')],
+      env: { ...process.env, TMPDIR: root, TEMP: root, TMP: root },
+      timeout: 15000,
+    })
+    running.push(desktop)
+    const page = await desktop.firstWindow({ timeout: 10000 })
+    await page.getByRole('heading', { name: '갈피' }).waitFor({ timeout: 5000 })
+    const paths = await desktop.evaluate(({ app }) => ({
+      name: app.name,
+      data: app.getPath('userData'),
+      session: app.getPath('sessionData'),
+      logs: app.getPath('logs'),
+    }))
+    expect(paths.name).toBe('Galpi Test')
+    expect(await realpath(join(paths.data, '..'))).toBe(await realpath(root))
+    expect(await realpath(paths.session)).toBe(await realpath(join(paths.data, 'session')))
+    expect(await realpath(paths.logs)).toBe(await realpath(join(paths.data, 'logs')))
+    return { page, data: paths.data }
+  }
+
+  try {
+    const first = await launch()
+    const second = await launch()
+    expect(first.data).not.toBe(second.data)
+    const page = first.page
+    expect(
+      await page.evaluate(() =>
+        ['require', 'process', 'electron', 'api'].filter((key) => key in window),
+      ),
+    ).toEqual([])
+    expect(
+      await page.locator('meta[http-equiv="Content-Security-Policy"]').getAttribute('content'),
+    ).toContain("connect-src 'none'")
+    expect(await page.evaluate(() => window.open('about:blank') === null)).toBe(true)
+    // Use a live loopback endpoint so an offline machine cannot mask a missing block.
+    let requests = 0
+    const server = createServer((_request, response) => {
+      requests++
+      response.end('unexpected')
+    })
+    server.listen(0, '127.0.0.1')
+    try {
+      await once(server, 'listening')
+      const address = server.address()
+      if (!address || typeof address === 'string') throw new Error('Expected a TCP port')
+      const target = 'http://127.0.0.1:' + address.port
+      const result = await running[0].evaluate(async ({ session }, url) => {
+        try {
+          await session.defaultSession.fetch(url)
+          return 'allowed'
+        } catch (error) {
+          return String(error)
+        }
+      }, target)
+      expect(result).toContain('ERR_BLOCKED_BY_CLIENT')
+      expect(requests).toBe(0)
+    } finally {
+      server.close()
+    }
+
+    const initial = page.url()
+    // Observe the navigation outcome in Main before checking the visible document.
+    const outcome = await running[0].evaluate(async ({ BrowserWindow }) => {
+      const contents = BrowserWindow.getAllWindows()[0].webContents
+      const completed = new Promise<string>((resolve) => {
+        contents.once('will-frame-navigate', (event) => {
+          if (event.defaultPrevented) resolve('blocked')
+        })
+        contents.on('did-finish-load', () => {
+          if (contents.getURL() !== 'about:blank') resolve('restored')
+        })
+      })
+      await contents.executeJavaScript("location.href = 'about:blank'")
+      return completed
+    })
+    expect(['blocked', 'restored']).toContain(outcome)
+    await page.getByRole('heading', { name: '갈피' }).waitFor({ timeout: 3000 })
+    expect(page.url()).toBe(initial)
+    expect(running[0].windows()).toHaveLength(1)
+  } finally {
+    await Promise.all(running.map((desktop) => desktop.close()))
+    await rm(root, { recursive: true, force: true, maxRetries: 3 })
+  }
+}, 60000)

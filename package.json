@@ -1,0 +1,25 @@
+{
+  "name": "galpi",
+  "private": true,
+  "packageManager": "pnpm@12.28.0",
+  "engines": {
+    "node": "^24.15.0 || ^26.0.0"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @galpi/desktop dev",
+    "build": "pnpm --filter @galpi/desktop build",
+    "start": "pnpm --filter @galpi/desktop start",
+    "typecheck": "pnpm --filter @galpi/desktop typecheck",
+    "lint": "eslint apps/desktop",
+    "format:check": "prettier --check apps/desktop package.json pnpm-workspace.yaml eslint.config.mjs .github/workflows/desktop.yml",
+    "test": "pnpm --filter @galpi/desktop test",
+    "test:integration": "pnpm --filter @galpi/desktop test:integration"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.0",
+    "eslint": "^10.17.0",
+    "prettier": "^3.10.3",
+    "typescript": "~6.0.0",
+    "typescript-eslint": "^8.77.0"
+  }
+}

@@ -43,3 +43,38 @@ git ls-files -- .local
 ## 첫 요청
 
 > [PC 간 복원 절차](../harness/cross-device.md)에 따라 진행 중인 갈피 작업을 찾아줘. 파일을 바꾸지 말고 확인한 커밋과 남은 검증, 다음 작업을 알려줘.
+
+## 앱 개발 환경
+
+개발 환경은 Node.js 24.15 이상인 24.x와 pnpm 12.28.0을 사용한다. 루트 `package.json`의 Node.js 범위는 `^24.15.0 || ^26.0.0`이다. 저장소 루트에서 의존성을 설치하고 현재 플랫폼용 Electron을 설치한다.
+
+```sh
+node --version
+pnpm --version
+pnpm install --frozen-lockfile
+pnpm --filter @galpi/desktop exec install-electron
+```
+
+개발 앱 실행, 빌드와 빌드 결과 실행 명령은 다음과 같다.
+
+```sh
+pnpm dev
+pnpm build
+pnpm start
+```
+
+개발 서버는 `127.0.0.1:5173`에만 바인딩하며 포트가 사용 중이면 시작하지 않는다. 이미 실행 중이면 macOS의 Dock이나 Windows 작업 표시줄에서 Galpi Dev 창을 선택한다. 서버를 다시 시작하려면 기존 개발 터미널에서 Ctrl+C로 종료한 뒤 `pnpm dev`를 실행한다.
+
+[기본 창](desktop-window.png)을 확인할 수 있으며 제품 UI와 데이터베이스, 프로젝트 관리 기능, 설치 패키지는 아직 구현되지 않았다.
+
+workspace에 정의된 품질 및 테스트 명령은 다음과 같다.
+
+```sh
+pnpm typecheck
+pnpm lint
+pnpm format:check
+pnpm test
+pnpm test:integration
+```
+
+명령이 정의되어 있다는 사실은 검사 통과를 의미하지 않는다. 실행한 환경과 각 명령의 실제 결과를 따로 기록한다.
