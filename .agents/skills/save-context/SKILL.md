@@ -5,9 +5,11 @@ description: Record or prepare a private Galpi checkpoint, pause summary or hand
 
 # Save session context
 
-Record checkpoints explicitly. After compaction, reconcile the latest record with Git and confirm the approval boundary.
+On resume or after compaction, reconcile approvals and the latest checkpoint with Git status, the current branch, and GitHub issues and PRs when available. Mark unknowns explicitly and pause work with unclear authorization. Follow AGENTS.md status definitions.
 
-Reconcile the existing handoff with Git status, current branch, issue and PR when available. Mark unknown state explicitly. Follow AGENTS.md status definitions. For plan-only, review-only or draft requests, do not write a checkpoint.
+Apply the [session decision guide](../../../docs/harness/sessions.md#세션-전환-판단). When recommending a fresh session, explain why, summarize verified results and remaining work, and offer a copyable restart prompt. Respect the user's choice within the approved scope. The prompt grants no approval.
+
+For plan-only, review-only or draft requests, provide any handoff in the reply without writing a checkpoint.
 
 Follow the [session procedures](../../../docs/harness/sessions.md) when saving, archiving or restoring context. Use the [session template](../../../docs/templates/session.md) for checkpoints.
 
@@ -15,4 +17,4 @@ For a PC transition, follow the [cross-device recovery procedure](../../../docs/
 
 For authorized saves, confirm .local/sessions/current.md is ignored and untracked before writing. Preserve prior work. Archive completed records under .local/sessions/archive/ without overwriting older entries. Keep private plans in .local/plans/ and reports in .local/reports/. Never stage these files.
 
-Record in Korean the task, status, branch, issue and PR, approvals, changes, checks and gaps, open decisions and next step. Exclude credentials. Verify the saved content and Git exclusion. Supply a restart prompt at a session transition. Reserve DONE for approved and merged work.
+Record in Korean the task, status, branch, issue and PR, approvals, changes, checks and gaps, open decisions and next step. Include the session recommendation and its reason when relevant. Exclude credentials. Verify the saved content and Git exclusion. Reserve DONE for approved and merged work.

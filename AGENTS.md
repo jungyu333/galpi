@@ -128,6 +128,11 @@ to external documentation services. Use gh for GitHub work.
   verification, open decisions and next step. Archive completed records in
   `.local/sessions/archive/`. Keep private plans in `.local/plans/` and reports
   in `.local/reports/`. Put shared decisions in docs.
-- On resume, reconcile the handoff with Git, issues and PRs. At major phase
-  transitions or when context becomes unreliable, prepare a handoff and a
-  suggested restart prompt.
+- On resume or after compaction, reconcile approvals and the latest checkpoint
+  with Git and GitHub. Pause affected work when approval or required evidence is unclear.
+- Follow the [session decision guide](docs/harness/sessions.md#세션-전환-판단).
+  At major phase transitions, proactively recommend a fresh session. Explain
+  why, summarize verified results and remaining work, and offer a copyable
+  restart prompt. Respect the user's choice within the approved scope.
+  A restart prompt grants no approval. For planning or review only, keep
+  any handoff in the reply.
