@@ -1,6 +1,6 @@
 # 로컬 데이터 설계
 
-2026-12-26. 1단계 논리 모델은 7개 테이블로 구성한다. [요구사항](../requirements.md)의 FR-07~08, FR-14~19, FR-32~33, FR-64~65, NFR-08과 연결된다. 현재 구현은 Prisma schema와 앱 내 순서형 SQL 마이그레이션으로 빈 `Profile` 테이블만 만든다. 최초 실행에는 프로필 행이나 기본값을 넣지 않는다. 아래 나머지 모델과 동작은 설계이며 아직 구현된 것으로 보지 않는다.
+2026-12-26. 논리 모델은 7개 테이블로 구성한다. [요구사항](../requirements.md)의 FR-07~08, FR-14~19, FR-32~33, FR-64~65, NFR-08과 연결된다. FR-14는 마이그레이션 0002에서 최초 실행 데이터를 만든다. 현재 구현은 `Profile`, `Workspace`, `ProfileSettings` 세 테이블과 초기화까지다. 설정의 실행 도구 참조는 `LaunchTool` 도입 시 추가한다. 나머지 모델은 설계 단계다.
 
 ## 1단계 ERD
 
@@ -62,8 +62,8 @@ erDiagram
         string profileId FK, UK
         string defaultEditorId FK "nullable"
         string defaultTerminalId FK "nullable"
-        string quickPopupShortcut
-        string noteShortcut
+        string quickPopupShortcut "nullable"
+        string noteShortcut "nullable"
         bool autoLaunch
         int refreshInterval
         int scanDepth
@@ -145,7 +145,8 @@ Note.isPinned의 기본값은 false다. 삭제되지 않은 미완료 갈피만 
 ## 운영 원칙
 
 - 구현 상태: 개발과 정식 실행은 Electron 사용자 데이터 폴더 아래 각각 `Galpi Dev`와 `Galpi`를 사용하고, 테스트는 임시 폴더를 쓴다. 각 폴더의 `database/galpi.sqlite`는 WAL 모드로 열리며 Prisma Client는 Main에서 공유하고 종료 시 연결을 닫는다. DB와 `database` 디렉터리는 POSIX 플랫폼에서 각각 0600과 0700 권한으로 제한한다.
-- 구현 상태: `apps/desktop/src/main/infrastructure/database/index.ts`에서 Profile SQL을 raw import하고 버전 1로 등록한다. 마이그레이션 실행기는 연속 번호를 확인하고 적용 중 트랜잭션과 `user_version`을 관리한다. `application_id`를 GALP (`0x47414c50`)로 기록·검사해 다른 SQLite 파일을 거부한다. 새 DB에는 스키마만 만들며 데이터 행은 삽입하지 않는다.
+- 구현 상태: `apps/desktop/src/main/infrastructure/database/index.ts`에서 순서형 SQL을 raw import한다. 0001은 `Profile` 테이블을 만든다. 0002는 빈 DB에 이름 없는 프로필 하나를 만들고, 각 프로필에 기본 작업 공간과 설정을 하나씩 만든다. 프로필별 부분 고유 인덱스는 기본 공간의 중복만 막고 일반 공간은 여러 개 허용한다. `기본` 공간에는 정렬 순서 0과 색상 없음을 지정한다. 설정 초기값은 자동 실행 끔, 갱신 30초, 탐색 깊이 3, 시스템 테마이며 미정인 단축키는 비워 둔다. 마이그레이션 실행기는 연속 번호를 확인하고 스키마와 초기 데이터를 같은 트랜잭션에서 적용한다. `application_id`를 GALP (`0x47414c50`)로 기록·검사해 다른 SQLite 파일을 거부한다.
+- 재실행은 프로필, 기본 공간, 설정의 기존 행과 값을 보존한다. 버전 2 DB에서 기본 행이 수동으로 없어져도 새 기본 행을 자동 보충하지 않으며, 손상 상태로 보고 안전하게 멈춘다.
 - 구현 상태: 기존 DB 변경 전 `database/backups`에 SQLite 온라인 백업을 생성하고 무결성과 버전을 확인한다. 성공적으로 검증된 백업은 최대 3개 유지한다. 앱이 실행 중일 때 기본 DB 파일만 수동 복사하지 말고, 수동 보관은 앱 종료 후 데이터 폴더 전체를 복사한다. 커밋 전 오류는 트랜잭션을 롤백한다. 커밋 후 WAL 전환이나 표식 기록에 실패하면 다음 실행에서 버전을 다시 확인하고 완료한 SQL을 건너뛴다. DB 폴더가 있으나 DB가 없거나 유효하지 않은 상태는 새 DB로 간주하지 않고 오류로 멈춘다. 오류 UI는 앱 종료 및 데이터 폴더 열기를 제공하며 원본을 삭제하지 말도록 안내한다. 백업 복원 UI는 아직 없다.
 - 설계 원칙: 외래키 및 DB 제약과 앱 검증을 병행한다. 프로젝트 목록과 갈피 조회 등 실제 쿼리를 기준으로 인덱스를 고른다. 충돌 가능성이 있는 수정만 낙관적 잠금을 적용한다.
 - 설계 원칙: 여러 변경이 함께 성공해야 할 때만 짧은 트랜잭션으로 묶는다. Git 실행, 외부 도구, 사용자 입력 대기를 포함하지 않는다. 잠금 재시도는 제한한다.

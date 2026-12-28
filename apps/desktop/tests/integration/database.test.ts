@@ -15,6 +15,9 @@ import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { setImmediate } from 'node:timers/promises'
 import { afterEach, beforeEach, expect, test } from 'vitest'
+import profileSql from '../../prisma/migrations/0001_profile/migration.sql?raw'
+import firstLaunchSql from '../../prisma/migrations/0002_first_launch/migration.sql?raw'
+import { migrate } from '../../src/main/infrastructure/database/migrate'
 import { openDatabase } from '../../src/main/infrastructure/database'
 
 let directory: string
@@ -39,16 +42,50 @@ afterEach(async () => {
   await rm(directory, { recursive: true, force: true, maxRetries: 3 })
 })
 
-test('initializes an empty database with WAL and foreign keys enabled on the Prisma connection', async () => {
+test('initializes a local profile with WAL and foreign keys enabled on the Prisma connection', async () => {
   const { client, close } = await openDatabase(directory)
   try {
     expect(existsSync(databasePath)).toBe(true)
-    expect(await client.profile.findMany()).toEqual([])
+    const profiles = await client.profile.findMany({
+      include: { workspaces: true, settings: true },
+    })
+    expect(profiles).toHaveLength(1)
+    const [profile] = profiles
+    expect(profile.displayName).toBeNull()
+    expect(profile.workspaces).toHaveLength(1)
+    const [workspace] = profile.workspaces
+    expect(workspace).toMatchObject({
+      name: '기본',
+      profileId: profile.id,
+      isDefault: true,
+      sortOrder: 0,
+      color: null,
+    })
+    expect(profile.settings).toMatchObject({
+      profileId: profile.id,
+      autoLaunch: false,
+      refreshInterval: 30,
+      scanDepth: 3,
+      theme: 'system',
+      quickPopupShortcut: null,
+      noteShortcut: null,
+    })
+    const rows = [profile, workspace, profile.settings]
+    expect(new Set(rows.map((row) => row?.id)).size).toBe(3)
+    for (const row of rows) {
+      expect(row?.id).toMatch(/^[\da-f]{8}-[\da-f]{4}-7[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/i)
+      expect(row?.createdAt).toBeInstanceOf(Date)
+      expect(row?.updatedAt).toBeInstanceOf(Date)
+      if (row) {
+        const timestamp = Number.parseInt(row.id.replaceAll('-', '').slice(0, 12), 16)
+        expect(Math.abs(timestamp - row.createdAt.getTime())).toBeLessThanOrEqual(1)
+      }
+    }
     expect(await client.$queryRaw`PRAGMA journal_mode`).toEqual([{ journal_mode: 'wal' }])
     expect(await client.$queryRaw`PRAGMA foreign_keys`).toEqual([{ foreign_keys: 1 }])
     await client.$transaction(async (tx) => {
       expect(await tx.$queryRaw`PRAGMA foreign_keys`).toEqual([{ foreign_keys: 1 }])
-      await tx.profile.create({ data: {} })
+      await tx.workspace.create({ data: { name: 'Second', profileId: profile.id } })
     })
     expect(await client.$queryRaw`PRAGMA foreign_keys`).toEqual([{ foreign_keys: 1 }])
   } finally {
@@ -65,8 +102,11 @@ test('allows repeated close calls', async () => {
 test('preserves a profile across reopen in a path containing spaces, Korean text, # and %', async () => {
   const environment = join(directory, '한글 profile # 100%')
   const first = await openDatabase(environment)
-  const profile = await first.client.profile
-    .create({ data: { displayName: '갈피' } })
+  const profile = await first.client
+    .$transaction(async (tx) => {
+      const existing = await tx.profile.findFirstOrThrow()
+      return tx.profile.update({ where: { id: existing.id }, data: { displayName: '갈피' } })
+    })
     .finally(first.close)
   expect(profile.id).toMatch(/^[\da-f]{8}-[\da-f]{4}-7[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/i)
   expect(profile.createdAt).toBeInstanceOf(Date)
@@ -148,3 +188,84 @@ test('does not open a database with a second hard link', async () => {
   await link(databasePath, join(directory, 'alias.sqlite'))
   await expect(openDatabase(directory).then((db) => db.close())).rejects.toThrow()
 })
+
+function readStorageState() {
+  const db = new DatabaseSync(databasePath, { readOnly: true })
+  try {
+    return {
+      version: db.prepare('PRAGMA user_version').get()?.user_version,
+      profiles: db.prepare('SELECT * FROM Profile ORDER BY id').all(),
+      workspaces: db.prepare('SELECT * FROM Workspace ORDER BY id').all(),
+      settings: db.prepare('SELECT * FROM ProfileSettings ORDER BY id').all(),
+    }
+  } finally {
+    db.close()
+  }
+}
+
+test.each([
+  ['missing settings', 'DELETE FROM ProfileSettings'],
+  ['no profiles', 'DELETE FROM ProfileSettings; DELETE FROM Workspace; DELETE FROM Profile'],
+  ['only a regular workspace', 'UPDATE Workspace SET isDefault = 0'],
+  [
+    'a second profile without defaults',
+    `INSERT INTO Profile (id, updatedAt)
+    VALUES ('0190a000-0000-7000-8000-000000000001', CURRENT_TIMESTAMP)`,
+  ],
+])('rejects incomplete version 2 storage twice without resetting data (%s)', async (_, sql) => {
+  const database = await openDatabase(directory)
+  await database.close()
+  await finalizeHandles()
+  const sqlite = new DatabaseSync(databasePath)
+  try {
+    sqlite.exec(sql)
+  } finally {
+    sqlite.close()
+  }
+  const original = await readFile(databasePath)
+  const state = readStorageState()
+  expect(state.version).toBe(2)
+  for (let attempt = 0; attempt < 2; attempt++) {
+    await expect(openDatabase(directory).then((db) => db.close())).rejects.toThrow(
+      'Incomplete local profile',
+    )
+    await finalizeHandles()
+    expect(readStorageState()).toEqual(state)
+    expect(await readFile(databasePath)).toEqual(original)
+  }
+})
+
+test.each([false, true])(
+  'rolls back a failure after seeding all three records with existing storage = %s',
+  async (existing) => {
+    const v1 = { version: 1, sql: profileSql }
+    if (existing) await migrate(directory, [v1])
+    await expect(
+      migrate(directory, [
+        v1,
+        { version: 2, sql: firstLaunchSql + '\nSELECT * FROM missing_after_seed;' },
+      ]),
+    ).rejects.toThrow(/missing_after_seed/)
+    expect(existsSync(databasePath)).toBe(existing)
+    if (existing) {
+      const db = new DatabaseSync(databasePath, { readOnly: true })
+      try {
+        expect(db.prepare('PRAGMA user_version').get()?.user_version).toBe(1)
+        expect(db.prepare('SELECT * FROM Profile').all()).toEqual([])
+        expect(db.prepare("SELECT name FROM sqlite_schema WHERE type = 'table'").all()).toEqual([
+          { name: 'Profile' },
+        ])
+      } finally {
+        db.close()
+      }
+    }
+    const storage = await openDatabase(directory)
+    try {
+      expect(await storage.client.profile.count()).toBe(1)
+      expect(await storage.client.workspace.count()).toBe(1)
+      expect(await storage.client.profileSettings.count()).toBe(1)
+    } finally {
+      await storage.close()
+    }
+  },
+)

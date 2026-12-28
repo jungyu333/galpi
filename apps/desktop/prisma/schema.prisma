@@ -9,8 +9,37 @@ datasource db {
 }
 
 model Profile {
-  id          String   @id @default(uuid(7))
+  id          String           @id @default(uuid(7))
   displayName String?
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  workspaces  Workspace[]
+  settings    ProfileSettings?
+}
+
+model Workspace {
+  id        String   @id @default(uuid(7))
+  profileId String
+  profile   Profile  @relation(fields: [profileId], references: [id], onDelete: Restrict)
+  name      String
+  color     String?
+  // An SQL partial unique index limits each profile to one default workspace.
+  isDefault Boolean  @default(false)
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model ProfileSettings {
+  id                 String   @id @default(uuid(7))
+  profileId          String   @unique
+  profile            Profile  @relation(fields: [profileId], references: [id], onDelete: Restrict)
+  quickPopupShortcut String?
+  noteShortcut       String?
+  autoLaunch         Boolean  @default(false)
+  refreshInterval    Int      @default(30)
+  scanDepth          Int      @default(3)
+  theme              String   @default("system")
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
 }

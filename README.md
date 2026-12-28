@@ -4,11 +4,11 @@ English · [한국어](README.ko.md)
 
 Galpi is a desktop app in early development for Windows and macOS that helps you pick up where you left off across Git projects.
 
-**Early development.** The repository contains an Electron, React, and TypeScript app with a basic window. Local SQLite initialization creates an empty `Profile` table. Project tracking, profile rows, the product UI, and installers are not implemented yet.
+**Early development.** The repository contains an Electron, React, and TypeScript app with a basic window and local SQLite storage. First launch initializes a local profile, its default workspace and profile settings. Project tracking, workspace management UI and installers are not implemented yet.
 
 ## Run locally
 
-With Node.js, pnpm and GNU Make installed, run `make install` once, then `make dev`. Installation also generates the local Prisma Client. The current SQLite setup creates an empty `Profile` table. Profile rows and the remaining data models are not implemented yet. Run `make` to list commands or `make check` to validate the app. See [development setup](docs/development/setup.md) for versions, local data paths and recovery guidance.
+With Node.js, pnpm and GNU Make installed, run `make install` once, then `make dev`. Installation also generates the local Prisma Client. Run `make` to list commands or `make check` to validate the app. See [development setup](docs/development/setup.md) for versions, local data paths and recovery guidance.
 
 ## Switching projects
 

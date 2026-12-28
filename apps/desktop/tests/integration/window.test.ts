@@ -31,7 +31,16 @@ test('isolates concurrent windows and exposes no system bridge', async () => {
     expect(await realpath(paths.logs)).toBe(await realpath(join(paths.data, 'logs')))
     const db = new DatabaseSync(join(paths.data, 'database', 'galpi.sqlite'), { readOnly: true })
     try {
-      expect(db.prepare('SELECT COUNT(*) AS total FROM Profile').get()?.total).toBe(0)
+      expect(db.prepare('SELECT COUNT(*) AS total FROM Profile').get()?.total).toBe(1)
+      expect(
+        db
+          .prepare(
+            `SELECT COUNT(*) AS total FROM Profile p
+        JOIN Workspace w ON w.profileId = p.id AND w.isDefault = 1
+        JOIN ProfileSettings s ON s.profileId = p.id`,
+          )
+          .get()?.total,
+      ).toBe(1)
       expect(db.prepare('PRAGMA journal_mode').get()?.journal_mode).toBe('wal')
     } finally {
       db.close()

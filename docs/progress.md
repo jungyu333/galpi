@@ -1,6 +1,6 @@
 # 갈피 개발 로드맵
 
-**현재는 데스크톱 앱의 기반을 구축하고 있다.** Electron, React, TypeScript로 기본 창과 로컬 SQLite 초기화 기반을 만들고 단위·컴포넌트·통합 테스트와 Windows·macOS용 GitHub Actions를 구성했다. DB는 현재 빈 `Profile` 테이블만 만들며 기본 프로필이나 작업 공간 행은 생성하지 않는다. [개발 환경 준비](development/setup.md)에서 실행 방법과 로컬 데이터 경로, 복구 안내를 확인할 수 있다. 다음 단계는 기본 프로필·작업 공간 및 나머지 데이터 동작이다. 기능별 완료 여부는 [요구사항](requirements.md)에서 관리한다.
+**현재는 데스크톱 앱의 기반과 최초 실행 데이터를 구현하고 있다.** Electron, React, TypeScript, 로컬 SQLite와 Windows·macOS 검증을 구성했다. FR-14에서는 첫 실행에 로컬 프로필, 기본 작업 공간과 프로필 설정을 만들고 재실행에서 기존 행과 값을 보존한다. 이후 작업은 공간 관리와 프로젝트 등록이다. [개발 환경 준비](development/setup.md)에서 실행 및 데이터 복구 방법을 확인할 수 있다. 기능별 완료 여부는 [요구사항](requirements.md)에서 관리한다.
 
 개발용 하네스는 [작업 유형별 절차](../AGENTS.md#coordinate-work), [세션 복원](harness/sessions.md), [Context7](harness/context7.md), [GitHub 작업 양식](harness/github.md)을 사용한다. Phase 9에서 확인한 범위와 남은 항목은 [macOS 검증 결과](harness/integration-testing.md#macos-검증-결과)에 기록했다.
 
