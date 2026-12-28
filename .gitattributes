@@ -5,3 +5,4 @@
 /pnpm-*.yaml text eol=lf
 /eslint.config.mjs text eol=lf
 *.png binary
+/Makefile text eol=lf

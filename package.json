@@ -11,6 +11,7 @@
     "start": "pnpm --filter @galpi/desktop start",
     "typecheck": "pnpm --filter @galpi/desktop typecheck",
     "lint": "eslint apps/desktop",
+    "format": "prettier --write apps/desktop package.json pnpm-workspace.yaml eslint.config.mjs .github/workflows/desktop.yml",
     "format:check": "prettier --check apps/desktop package.json pnpm-workspace.yaml eslint.config.mjs .github/workflows/desktop.yml",
     "test": "pnpm --filter @galpi/desktop test",
     "test:integration": "pnpm --filter @galpi/desktop test:integration"

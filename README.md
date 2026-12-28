@@ -6,6 +6,10 @@ Galpi is a desktop app in early development for Windows and macOS that helps you
 
 **Status: Early development.** The repository contains an Electron, React, and TypeScript app with a basic window. Project tracking, SQLite storage, the product UI, and installers are not implemented yet.
 
+## Run locally
+
+With Node.js, pnpm and GNU Make installed, run `make install` once, then `make dev`. Run `make` to list commands or `make check` to validate the app. See [development setup](docs/development/setup.md) for versions and pnpm alternatives.
+
 ## Switching projects
 
 Imagine you’re halfway through fixing a failing test when another project needs your attention. The first release is planned to work like this.

@@ -6,6 +6,10 @@
 
 **현재는 초기 개발 단계입니다.** Electron, React, TypeScript 앱과 기본 창이 추가됐습니다. 프로젝트 관리, SQLite 저장, 제품 UI와 설치 파일은 아직 구현하지 않았습니다.
 
+## 로컬 실행
+
+Node.js, pnpm, GNU Make를 준비한 뒤 처음 한 번 `make install`을 실행하고 `make dev`로 개발 창을 엽니다. `make`로 명령 목록을 보고 `make check`로 앱을 검증할 수 있습니다. 버전과 pnpm 명령은 [개발 환경 준비](docs/development/setup.md)를 참고하세요.
+
 ## 프로젝트를 갈아탈 때
 
 실패한 테스트를 고치던 중 다른 프로젝트에 급한 일이 생겼다고 가정해 보세요. 첫 버전에서는 다음 흐름을 지원할 예정입니다.

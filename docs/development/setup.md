@@ -78,3 +78,24 @@ pnpm test:integration
 ```
 
 명령이 정의되어 있다는 사실은 검사 통과를 의미하지 않는다. 실행한 환경과 각 명령의 실제 결과를 따로 기록한다.
+
+### GNU Make로 실행하기
+
+저장소 루트에서 `make` 또는 `make help`를 실행하면 명령 목록이 나온다. macOS와 Windows에서 GNU Make를 사용한다. Windows에서 GNU Make가 없으면 아래 pnpm 명령을 직접 사용해도 된다.
+
+| 명령 | 동작 | pnpm으로 실행 |
+|---|---|---|
+| `make install` | 잠금 파일 기준 설치 후 Electron 준비 | 위의 두 설치 명령을 순서대로 실행 |
+| `make dev` | 개발 창 열기 | `pnpm dev` |
+| `make build` | 정식 빌드 생성 | `pnpm build` |
+| `make start` | 기존 빌드 실행 | `pnpm start` |
+| `make run` | 새로 빌드한 뒤 실행 | `pnpm build` 후 `pnpm start` |
+| `make lint` | 린트 검사 | `pnpm lint` |
+| `make format` | 앱 소스와 설정 파일 포맷 수정 | `pnpm format` |
+| `make format-check` | 파일을 수정하지 않고 포맷 검사 | `pnpm format:check` |
+| `make typecheck` | 타입 검사 | `pnpm typecheck` |
+| `make test` | 단위·컴포넌트 테스트 | `pnpm test` |
+| `make test-integration` | 테스트 빌드와 Electron 통합 테스트 | `pnpm test:integration` |
+| `make test-all` | 두 테스트 명령 실행 | `pnpm test` 후 `pnpm test:integration` |
+| `make check` | CI와 같은 검사 | 포맷 검사, 린트, 타입 검사, 단위·컴포넌트 테스트, 빌드, 통합 테스트 순서 |
+| `make clean` | 앱을 종료한 뒤 `apps/desktop/out`만 삭제 | 의존성과 사용자 데이터는 유지 |
