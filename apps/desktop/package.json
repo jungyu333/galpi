@@ -9,7 +9,7 @@
     "start": "node scripts/launch.mjs start",
     "typecheck": "tsc --noEmit && tsc --noEmit -p src/renderer",
     "test": "vitest run src",
-    "test:integration": "electron-vite build --mode test --outDir out/test && vitest run tests/integration",
+    "test:integration": "electron-vite build --mode test --outDir out/test && vitest run tests/integration --execArgv=--expose-gc",
     "generate": "prisma generate"
   },
   "dependencies": {

@@ -13,6 +13,7 @@ import {
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
+import { setImmediate } from 'node:timers/promises'
 import { afterEach, beforeEach, expect, test } from 'vitest'
 import { openDatabase } from '../../src/main/infrastructure/database'
 
@@ -24,7 +25,17 @@ beforeEach(async () => {
   databasePath = join(directory, 'database', 'galpi.sqlite')
 })
 
+// libSQL releases native handles during finalization. Simulate process teardown
+// before changing files on Windows, where open handles block deletion.
+async function finalizeHandles() {
+  await setImmediate()
+  if (!global.gc) throw new Error('Run integration tests with --execArgv=--expose-gc')
+  global.gc()
+  await setImmediate()
+}
+
 afterEach(async () => {
+  await finalizeHandles()
   await rm(directory, { recursive: true, force: true, maxRetries: 3 })
 })
 
@@ -62,6 +73,7 @@ test('preserves a profile across reopen in a path containing spaces, Korean text
   expect(profile.updatedAt).toBeInstanceOf(Date)
   expect(existsSync(join(environment, 'database', 'galpi.sqlite'))).toBe(true)
 
+  await finalizeHandles()
   const second = await openDatabase(environment)
   try {
     expect(await second.client.profile.findMany()).toEqual([profile])
@@ -73,6 +85,7 @@ test('preserves a profile across reopen in a path containing spaces, Korean text
 test('refuses to recreate a missing database after successful initialization', async () => {
   const database = await openDatabase(directory)
   await database.close()
+  await finalizeHandles()
   await unlink(databasePath)
 
   await expect(openDatabase(directory)).rejects.toThrow()
@@ -82,6 +95,7 @@ test('refuses to recreate a missing database after successful initialization', a
 test('refuses to recreate a missing database directory after successful initialization', async () => {
   const database = await openDatabase(directory)
   await database.close()
+  await finalizeHandles()
   const storage = join(directory, 'database')
   await rm(storage, { recursive: true })
 
@@ -92,6 +106,7 @@ test('refuses to recreate a missing database directory after successful initiali
 test('rejects a newer database without changing its bytes', async () => {
   const database = await openDatabase(directory)
   await database.close()
+  await finalizeHandles()
   const sqlite = new DatabaseSync(databasePath)
   try {
     sqlite.exec('PRAGMA user_version = 999')
@@ -110,6 +125,7 @@ test.each([
 ])('rejects a $kind database without replacing its contents', async ({ contents }) => {
   const database = await openDatabase(directory)
   await database.close()
+  await finalizeHandles()
   await writeFile(databasePath, contents)
 
   await expect(openDatabase(directory)).rejects.toThrow()
@@ -128,6 +144,7 @@ test('does not reach another environment through a linked application directory'
 test('does not open a database with a second hard link', async () => {
   const db = await openDatabase(directory)
   await db.close()
+  await finalizeHandles()
   await link(databasePath, join(directory, 'alias.sqlite'))
   await expect(openDatabase(directory).then((db) => db.close())).rejects.toThrow()
 })
