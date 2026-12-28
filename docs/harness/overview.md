@@ -38,7 +38,7 @@ AGENTS.md에는 공통 원칙, .codex/agents에는 역할, .agents/skills에는 
 | review | 지적 사항과 근거만 보고한다 |
 | chore | 환경이나 의존성 변경 후 실행 및 빌드를 확인한다 |
 
-핵심 스킬 10개는 plan-task, implement-feature, fix-bug, write-tests, review-code, verify-changes, commit-changes, create-pr, update-docs, save-context다. release는 P2에서 검토한다.
+핵심 스킬 10개는 plan-task, implement-feature, fix-bug, write-tests, review-code, verify-changes, commit-changes, create-pr, update-docs, save-context다. release는 P2에서 검토한다. 화면 작업에는 [디자인 보조 스킬 두 개](design-skills.md)를 함께 사용할 수 있다.
 
 상태는 PLANNED → IN_PROGRESS → IMPLEMENTED → VERIFIED → IN_REVIEW → DONE으로 구분한다. 진행 불가 시 BLOCKED로 표시한다. PR 전 로컬 검증과 PR 후 양 OS CI를 구별하며 CI 대기 중에는 전체 검증 완료로 보고하지 않는다. 사용자 승인과 병합까지 완료해야 DONE이다.
 
