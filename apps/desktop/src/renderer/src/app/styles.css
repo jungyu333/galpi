@@ -1,0 +1,39 @@
+:root {
+  color-scheme: light;
+  background: #f8f5ed;
+  color: #26312c;
+  font-family: system-ui, sans-serif;
+}
+
+body {
+  margin: 0;
+}
+
+.main-window {
+  display: grid;
+  min-block-size: 100vh;
+  place-items: center;
+}
+
+.wordmark {
+  display: grid;
+  justify-items: center;
+  gap: 0.875rem;
+  margin: 0;
+  font-size: 2rem;
+  font-weight: 650;
+  letter-spacing: -0.055em;
+  line-height: 1.15;
+}
+
+.wordmark-accent {
+  color: #37654e;
+}
+
+.bookmark {
+  inline-size: 1.625rem;
+  block-size: 2rem;
+  border-radius: 0.2rem 0 0 0;
+  background: linear-gradient(135deg, #59816a 0%, #37654e 100%);
+  clip-path: polygon(0 0, 76% 0, 100% 20%, 100% 100%, 50% 75%, 0 100%);
+}

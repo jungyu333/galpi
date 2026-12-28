@@ -2,7 +2,7 @@
 
 갈피는 Windows와 macOS에서 여러 Git 프로젝트를 오가는 개발자를 위한 데스크톱 앱이다. 프로젝트를 바꾸는 순간에 **어디까지 작업했는지 확인하고 에디터나 터미널을 바로 여는 것**이 첫 목표다.
 
-현재는 설계 단계다. [로드맵](progress.md)에서 개발 순서를, [요구사항](requirements.md)에서 기능별 수용 기준을 확인할 수 있다.
+현재는 초기 개발 단계다. Electron, React, TypeScript workspace와 기본 창이 추가됐지만 제품 기능은 아직 구현하지 않았다. 진행 상태는 [로드맵](progress.md), 수용 기준은 [요구사항](requirements.md)에서 확인할 수 있다.
 
 ## 사용 흐름
 
@@ -29,7 +29,7 @@
 
 ## 기술 선택과 재검토 기준
 
-Electron, React, TypeScript로 시작한다. 화면은 `apps/desktop/src/renderer/src/shared/api/api.ts`를 통해서만 Main에 요청한다. SQLite 마이그레이션은 순서가 있는 SQL 파일로 관리한다. [ADR 0001](adr/0001-foundation.md)에 선택 근거를 기록했다.
+Electron, React, TypeScript로 시작한다. 현재 앱에는 기본 창만 있다. 제품 UI와 `apps/desktop/src/renderer/src/shared/api/api.ts` 경유 요청 경로는 아직 구현해야 한다. SQLite 마이그레이션은 순서가 있는 SQL 파일로 관리한다. [ADR 0001](adr/0001-foundation.md)에 선택 근거를 기록했다.
 
 첫 빌드부터 메모리를 측정하고 빠른 팝업은 구현한 첫 빌드부터 표시 시간을 기록한다. 계산 병목이 확인되면 해당 작업부터 Rust로 옮길지 검토한다. 최적화 후에도 상주 메모리가 부담스러우면 Tauri 전환을 검토한다. 전환을 위한 별도 추상화는 미리 만들지 않는다.
 
