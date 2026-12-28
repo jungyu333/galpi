@@ -1,9 +1,12 @@
 name: Desktop
 
 on:
-  push:
-    branches: [main]
   pull_request:
+
+concurrency:
+  # Keep manual reruns from cancelling checks for a newer commit.
+  group: desktop-pr-${{ github.event.pull_request.number }}-${{ github.run_attempt == 1 && 'initial' || github.run_id }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -13,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, windows-latest]
+        os: [macos-26-intel, windows-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
