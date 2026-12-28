@@ -1,6 +1,6 @@
 # 갈피 개발 로드맵
 
-**현재는 기본 창과 최초 실행 데이터(FR-14)까지 구현했다.** Electron, React, TypeScript, 로컬 SQLite와 Windows·macOS 자동 검증을 구성했다. 재실행해도 기존 프로필·기본 작업 공간·설정을 보존한다. 다음은 첫 등록과 목록 시안을 비교한 뒤 기본 작업 공간에 프로젝트를 하나씩 등록하는 일이다. [개발 환경 준비](development/setup.md)에서 실행 및 데이터 복구 방법을 확인할 수 있다. 기능별 완료 여부는 [요구사항](requirements.md)에서 관리한다.
+**현재는 기본 창과 최초 실행 데이터(FR-14)까지 구현했다.** Electron, React, TypeScript, 로컬 SQLite와 Windows·macOS 자동 검증을 구성했다. 재실행해도 기존 프로필·기본 작업 공간·설정을 보존한다. 다음은 [확정한 화면 명세](design/screens.md)에 따라 기본 작업 공간에 프로젝트를 하나씩 등록하는 일이다. [개발 환경 준비](development/setup.md)에서 실행 및 데이터 복구 방법을 확인할 수 있다. 기능별 완료 여부는 [요구사항](requirements.md)에서 관리한다.
 
 개발용 하네스는 [작업 유형별 절차](../AGENTS.md#coordinate-work), [세션 복원](harness/sessions.md), [Context7](harness/context7.md), [GitHub 작업 양식](harness/github.md)을 사용한다. Phase 9에서 확인한 범위와 남은 항목은 [macOS 검증 결과](harness/integration-testing.md#macos-검증-결과)에 기록했다.
 
@@ -29,7 +29,7 @@ M1~M4는 개인 실사용 버전을 만드는 순서다. [요구사항의 범위
 | M3 에디터와 터미널 | 선택한 작업 트리에서 기본 도구를 실행한다. 실패하면 원인을 확인하고 설정으로 이동한다. |
 | M4 빠른 전환 | 다른 앱에서 단축키로 갈피를 남기고, 다음 날 키보드로 프로젝트를 찾아 작업을 재개한다. |
 
-**M1 화면 구현 전**에 [디자인 시스템](../.interface-design/system.md)과 [디자인 스킬 사용법](harness/design-skills.md)을 기준으로 첫 등록 화면과 목록 배치 시안을 비교한다. 같은 한글 예시와 긴 브랜치 이름을 써서 빈 목록, 조회 지연·실패, 좁은 창, 등록 취소 후 포커스 복귀를 확인한다. 밝은 화면과 어두운 화면에서 선택과 포커스를 구분하고, 채택한 공통 규칙을 디자인 시스템에 기록한다. 프로젝트 고정 표시는 FR-05를 도입할 때 적용한다.
+**M1 화면 기준**은 [디자인 시스템 v1.0](design/design-system.md)의 Deep Teal·Dark·기본 밀도다. [정보 구조](design/information-architecture.md)와 [상호작용](design/interactions.md)에 따라 첫 등록과 목록을 구현하면서 두 테마, 긴 한글, 좁은 창, 조회 지연·실패와 취소 후 초점 복귀를 검증한다. 신규 사용자 Dark 기본값 적용은 별도 구현 과제다. 현재 저장되는 시스템 테마와 기존 사용자 설정은 이번 설계 확정으로 바뀌지 않는다. 프로젝트 고정은 FR-05 도입 시 적용한다.
 
 M4 뒤에는 두 OS에서 [작업 재개 실험](architecture/testing.md#작업-재개-실험)을 진행한다. 그 결과를 바탕으로 삭제·복원 등 남은 P1을 완성하고, P2에서 설치와 운영을 검증한다.
 
