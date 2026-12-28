@@ -1,9 +1,13 @@
 name: Desktop
+run-name: 'Desktop PR #${{ github.event.pull_request.number }}'
 
 on:
-  push:
-    branches: [main]
   pull_request:
+
+concurrency:
+  # A retry must never evict a pending first attempt, even during cancellation.
+  group: desktop-pr-${{ github.event.pull_request.number }}-${{ github.run_attempt == 1 && 'initial' || github.run_id }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -23,6 +27,7 @@ jobs:
       - uses: actions/setup-node@v7.2.0
         with:
           node-version: 24
+      - run: node --test .github/scripts/retry-desktop.test.mjs
       - uses: pnpm/action-setup@v6.1.1
       - name: Ensure GNU Make is available on Windows
         if: runner.os == 'Windows'
