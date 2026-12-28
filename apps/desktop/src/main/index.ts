@@ -1,8 +1,8 @@
-import { mkdirSync } from 'node:fs'
 import { isAbsolute, join, relative, sep } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { app, BrowserWindow, Menu, session } from 'electron'
-import { resolveEnvironment } from './app/environment'
+import { app, BrowserWindow, Menu, session, dialog, shell } from 'electron'
+import { prepareDirectories, resolveEnvironment } from './app/environment'
+import { openDatabase } from './infrastructure/database'
 import devIcon from './electron/dev-icon.png?asset'
 
 const mode = import.meta.env.MODE
@@ -86,9 +86,9 @@ async function start(): Promise<void> {
     crashDumps: join(environment.directory, 'crash-dumps'),
   } as const
 
-  for (const path of Object.values(paths)) {
-    mkdirSync(path, { recursive: true })
-  }
+  prepareDirectories(Object.values(paths), (message) =>
+    dialog.showErrorBox(environment.name, message),
+  )
   app.setPath('userData', paths.userData)
   app.setPath('sessionData', paths.sessionData)
   app.setAppLogsPath(paths.logs)
@@ -129,6 +129,48 @@ async function start(): Promise<void> {
       : null,
   )
 
+  // Keep the single-instance lock until database shutdown finishes.
+  const storage = openDatabase(environment.directory)
+  let shuttingDown = false
+  let closed = false
+  app.on('before-quit', (event) => {
+    if (closed) return
+    event.preventDefault()
+    if (shuttingDown) return
+    shuttingDown = true
+    void storage
+      .then(
+        (database) => database.close(),
+        () => undefined,
+      )
+      .catch(() => {
+        console.error('Could not close local storage.')
+      })
+      .finally(() => {
+        closed = true
+        app.quit()
+      })
+  })
+
+  try {
+    await storage
+  } catch {
+    if (shuttingDown) return
+    if (mode !== 'test') {
+      const { response } = await dialog.showMessageBox({
+        type: 'error',
+        title: environment.name,
+        message: '로컬 데이터베이스를 열 수 없습니다.',
+        detail:
+          '다른 실행 중인 앱을 종료하고 최신 버전으로 다시 시도하세요. 문제가 계속되면 데이터 폴더 전체를 복사해 보관하고 database/backups에서 호환되는 백업을 확인하세요. 원본 파일을 삭제하거나 덮어쓰지 마세요.',
+        buttons: ['종료', '데이터 폴더 열고 종료'],
+        cancelId: 0,
+      })
+      if (response === 1) await shell.openPath(environment.directory)
+    }
+    throw new Error('Local storage initialization failed')
+  }
+  if (shuttingDown) return
   const window = createMainWindow(environment.name)
   if (isDevelopment) {
     await window.loadURL(rendererUrl)
@@ -139,5 +181,6 @@ async function start(): Promise<void> {
 
 void start().catch(() => {
   console.error('Galpi could not initialize.')
-  app.exit(1)
+  process.exitCode = 1
+  app.quit()
 })

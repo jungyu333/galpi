@@ -1,0 +1,6 @@
+CREATE TABLE "Profile" (
+  "id" TEXT NOT NULL PRIMARY KEY,
+  "displayName" TEXT,
+  "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  "updatedAt" DATETIME NOT NULL
+);

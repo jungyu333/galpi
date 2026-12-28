@@ -4,7 +4,7 @@
 .PHONY: help install dev build start run lint format format-check typecheck test test-integration test-all check clean
 
 help:
-	@echo make install - Install locked dependencies and Electron
+	@echo make install - Install locked dependencies, prepare Electron and generate Prisma Client
 	@echo make dev - Start the development app
 	@echo make build - Build the desktop app
 	@echo make start - Start the existing build
@@ -22,6 +22,7 @@ help:
 install:
 	pnpm install --frozen-lockfile
 	pnpm --filter @galpi/desktop exec install-electron
+	pnpm --filter @galpi/desktop generate
 
 dev build start lint format typecheck test:
 	pnpm $@

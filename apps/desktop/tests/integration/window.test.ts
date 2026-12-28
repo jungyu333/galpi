@@ -1,6 +1,7 @@
 import { mkdtemp, realpath, rm } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { once } from 'node:events'
+import { DatabaseSync } from 'node:sqlite'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { _electron as electron, type ElectronApplication } from 'playwright'
@@ -28,6 +29,13 @@ test('isolates concurrent windows and exposes no system bridge', async () => {
     expect(await realpath(join(paths.data, '..'))).toBe(await realpath(root))
     expect(await realpath(paths.session)).toBe(await realpath(join(paths.data, 'session')))
     expect(await realpath(paths.logs)).toBe(await realpath(join(paths.data, 'logs')))
+    const db = new DatabaseSync(join(paths.data, 'database', 'galpi.sqlite'), { readOnly: true })
+    try {
+      expect(db.prepare('SELECT COUNT(*) AS total FROM Profile').get()?.total).toBe(0)
+      expect(db.prepare('PRAGMA journal_mode').get()?.journal_mode).toBe('wal')
+    } finally {
+      db.close()
+    }
     return { page, data: paths.data }
   }
 

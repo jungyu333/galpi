@@ -3,7 +3,7 @@ import js from '@eslint/js'
 import tseslint from 'typescript-eslint'
 
 export default tseslint.config(
-  { ignores: ['**/out/**'] },
+  { ignores: ['**/out/**', 'apps/desktop/src/main/generated/prisma/**'] },
   js.configs.recommended,
   { files: ['apps/desktop/scripts/*.mjs'], languageOptions: { globals: { process: 'readonly' } } },
   tseslint.configs.recommended,

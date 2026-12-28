@@ -25,3 +25,4 @@ node_modules/
 out/
 coverage/
 *.tsbuildinfo
+/apps/desktop/src/main/generated/prisma/
