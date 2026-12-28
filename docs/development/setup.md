@@ -53,7 +53,10 @@ node --version
 pnpm --version
 pnpm install --frozen-lockfile
 pnpm --filter @galpi/desktop exec install-electron
+pnpm --filter @galpi/desktop generate
 ```
+
+`make install`은 위 세 단계를 순서대로 실행한다. Prisma Client만 다시 생성하려면 저장소 루트에서 `pnpm --filter @galpi/desktop generate`를 실행한다.
 
 개발 앱 실행, 빌드와 빌드 결과 실행 명령은 다음과 같다.
 
@@ -65,7 +68,21 @@ pnpm start
 
 개발 서버는 `127.0.0.1:5173`에만 바인딩하며 포트가 사용 중이면 시작하지 않는다. 이미 실행 중이면 macOS의 Dock이나 Windows 작업 표시줄에서 Galpi Dev 창을 선택한다. 서버를 다시 시작하려면 기존 개발 터미널에서 Ctrl+C로 종료한 뒤 `pnpm dev`를 실행한다.
 
-[기본 창](desktop-window.png)을 확인할 수 있으며 제품 UI와 데이터베이스, 프로젝트 관리 기능, 설치 패키지는 아직 구현되지 않았다.
+[기본 창](desktop-window.png)을 확인할 수 있다. 로컬 SQLite 초기화 기반은 구현되어 있으며 현재는 빈 `Profile` 테이블만 만든다. 프로필 행과 기본값, 프로젝트 관리 UI 및 설치 패키지는 아직 구현되지 않았다.
+
+### 로컬 데이터 위치와 복구
+
+앱은 사용자 데이터 폴더 아래에 개발용 `Galpi Dev`와 정식 실행용 `Galpi` 폴더를 분리한다. Windows에서는 각각 `%APPDATA%\Galpi Dev`와 `%APPDATA%\Galpi`, macOS에서는 `~/Library/Application Support/Galpi Dev`와 `~/Library/Application Support/Galpi`에 둔다. 테스트 실행은 매번 임시 폴더를 사용한다.
+
+각 앱 폴더에는 `database/galpi.sqlite`와 초기화 완료 표식 `.galpi-storage`가 있다. `database/backups`에는 스키마 업그레이드 직전의 검증된 SQLite 백업을 최대 3개 유지한다. DB는 WAL 모드로 열린다. 앱이 실행 중일 때 `galpi.sqlite`만 따로 복사하면 WAL의 커밋된 변경이 빠질 수 있으므로 수동 보관은 앱을 완전히 종료한 뒤 해당 앱 폴더 전체를 복사한다.
+
+첫 실행은 버전 1 SQL로 빈 `Profile` 테이블을 만든 뒤 무결성을 확인하고 WAL을 켠다. 이 단계에서는 Profile 행이나 기본 프로필·공간을 삽입하지 않는다. 이후 변경은 앱에 포함된 순서형 SQL 마이그레이션으로 적용하며, 기존 DB를 올리기 전에 SQLite 온라인 백업을 만들고 검증한다.
+
+첫 실행에서 검증을 마친 임시 폴더만 `database`로 옮긴다. 이동 전에 앱이 중단되면 다음 실행에서 새 임시 폴더로 다시 시도한다. 기존 DB 변경은 커밋 전에 실패하면 롤백된다. 커밋 후 WAL 전환이나 표식 기록이 실패하면 다음 실행에서 DB의 식별자와 버전, 무결성을 확인하고 남은 단계만 다시 시도한다.
+
+DB가 유실됐거나 비어 있거나 다른 앱의 파일이면 초기화를 중단한다. 오류가 나면 다른 실행 중인 앱을 종료하고 다시 시도한다. 계속 실패하면 앱 종료 후 데이터 폴더 전체를 복사해 보관하고, `database/backups`에 백업이 있다면 함께 보존한다. 원본 DB, WAL/SHM 파일 또는 표식을 직접 삭제하거나 덮어쓰지 말고, 호환되는 백업 복구 여부를 확인한다. 현재 UI는 백업 복원을 제공하지 않는다.
+
+WAL 전환만 재시도할 때는 직전 WAL 전환용 백업을 교체해 이전 스키마 백업을 보존한다. 앱을 강제로 종료하면 앱 폴더의 `.initial-*` 또는 `database/backups/.snapshot-*` 임시 폴더가 남을 수 있다. 앱을 완전히 종료하고 전체 폴더를 보관한 뒤 해당 실행에서 생긴 임시 폴더인지 확인한다. 확인된 폴더만 별도 안전한 위치로 옮기고, 앱을 다시 실행해 데이터가 정상인지 확인한 뒤 불필요한 임시 사본을 정리한다. 출처가 불분명하면 그대로 보존한다.
 
 workspace에 정의된 품질 및 테스트 명령은 다음과 같다.
 
@@ -85,7 +102,7 @@ pnpm test:integration
 
 | 명령 | 동작 | pnpm으로 실행 |
 |---|---|---|
-| `make install` | 잠금 파일 기준 설치 후 Electron 준비 | 위의 두 설치 명령을 순서대로 실행 |
+| `make install` | 잠금 파일 기준 설치, Electron 및 Prisma Client 준비 | 위의 세 설치 명령을 순서대로 실행 |
 | `make dev` | 개발 창 열기 | `pnpm dev` |
 | `make build` | 정식 빌드 생성 | `pnpm build` |
 | `make start` | 기존 빌드 실행 | `pnpm start` |

@@ -4,11 +4,11 @@
 
 갈피는 여러 Git 프로젝트를 오갈 때 어디까지 작업했는지 떠올리고 바로 이어서 일할 수 있도록 돕는 Windows·macOS용 데스크톱 앱입니다.
 
-**현재는 초기 개발 단계입니다.** Electron, React, TypeScript 앱과 기본 창이 추가됐습니다. 프로젝트 관리, SQLite 저장, 제품 UI와 설치 파일은 아직 구현하지 않았습니다.
+**현재는 초기 개발 단계입니다.** Electron, React, TypeScript 앱과 기본 창이 추가됐습니다. 로컬 SQLite 초기화는 빈 `Profile` 테이블을 만듭니다. 프로젝트 관리, 프로필 행, 제품 UI와 설치 파일은 아직 구현하지 않았습니다.
 
 ## 로컬 실행
 
-Node.js, pnpm, GNU Make를 준비한 뒤 처음 한 번 `make install`을 실행하고 `make dev`로 개발 창을 엽니다. `make`로 명령 목록을 보고 `make check`로 앱을 검증할 수 있습니다. 버전과 pnpm 명령은 [개발 환경 준비](docs/development/setup.md)를 참고하세요.
+Node.js, pnpm, GNU Make를 준비한 뒤 처음 한 번 `make install`을 실행하고 `make dev`로 개발 창을 엽니다. 설치 과정에서 로컬 Prisma Client도 생성합니다. 현재 SQLite 기반은 빈 `Profile` 테이블만 만듭니다. 프로필 행과 나머지 데이터 모델은 아직 구현하지 않았습니다. `make`로 명령 목록을 보고 `make check`로 앱을 검증할 수 있습니다. 버전과 pnpm 명령, 로컬 데이터 경로와 복구 안내는 [개발 환경 준비](docs/development/setup.md)를 참고하세요.
 
 ## 프로젝트를 갈아탈 때
 

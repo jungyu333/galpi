@@ -1,8 +1,16 @@
-import { mkdtempSync, readdirSync, rmSync } from 'node:fs'
+import {
+  lstatSync,
+  readFileSync,
+  symlinkSync,
+  writeFileSync,
+  mkdtempSync,
+  readdirSync,
+  rmSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, it } from 'vitest'
-import { resolveEnvironment } from './environment'
+import { prepareDirectories, resolveEnvironment } from './environment'
 
 let root: string
 beforeEach(() => {
@@ -36,4 +44,19 @@ it('allocates independent test directories and identities', () => {
   expect(a.directory).not.toBe(b.directory)
   expect(a.id).not.toBe(b.id)
   expect(readdirSync(root)).toHaveLength(2)
+})
+
+it('reports directory preparation failures without changing conflicting files or dangling links', () => {
+  const path = join(root, 'Galpi')
+  writeFileSync(path, 'preserve')
+  const errors: string[] = []
+  const report = (message: string) => errors.push(message)
+  expect(() => prepareDirectories([path], report)).toThrow()
+  expect(readFileSync(path, 'utf8')).toBe('preserve')
+  const broken = join(root, 'Galpi Dev')
+  symlinkSync(join(root, 'missing'), broken, process.platform === 'win32' ? 'junction' : 'dir')
+  expect(() => prepareDirectories([broken], report)).toThrow()
+  expect(lstatSync(broken).isSymbolicLink()).toBe(true)
+  expect(errors).toHaveLength(2)
+  expect(errors.join('')).not.toContain(root)
 })
