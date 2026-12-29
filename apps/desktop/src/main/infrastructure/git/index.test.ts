@@ -9,7 +9,10 @@ vi.mock('node:os', async (original) => ({
   ...(await original<typeof import('node:os')>()),
   devNull: '\\\\.\\nul',
 }))
-vi.mock('./metadata', () => ({ checkGitMetadata: vi.fn() }))
+vi.mock('./metadata', () => ({
+  checkGitMetadata: vi.fn(),
+  readStatusMetadata: async () => ({ operation: null, head: 'ref: refs/heads/main' }),
+}))
 vi.mock('node:child_process', () => ({ execFile: vi.fn() }))
 vi.mock('node:fs/promises', () => ({
   access: vi.fn(),
@@ -186,4 +189,21 @@ test('handles CRLF records without trimming spaces in a worktree path', async ()
   })
   expect(await git.inspect(spaced)).toMatchObject({ kind: 'root', path: spaced })
   expect(realpath).toHaveBeenLastCalledWith(spaced)
+})
+
+test('disables mailmap lookup for commit subjects, even when a local mailmap is configured', async () => {
+  const oid = 'a'.repeat(40)
+  const replies = [
+    'true\n' + root + '\n',
+    'mailmap.file\0',
+    '',
+    '# branch.oid ' + oid + '\0# branch.head main\0',
+    '123\0title\0',
+  ]
+  invoke.mockImplementation((_file, _args, _options, callback) => {
+    callback?.(null, replies.shift()!, '')
+    return {} as ReturnType<typeof execFile>
+  })
+  expect((await git.readStatus(root)).lastCommit?.title).toBe('title')
+  expect(invoke.mock.calls.at(-1)?.[1]).toContain('--no-use-mailmap')
 })

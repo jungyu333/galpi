@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { withDriveChecks } from '../../platform/drives'
 import { PathError } from '../../platform/paths'
-import type { ProjectResult } from '../../../shared/projects'
+import type { Project, ProjectResult } from '../../../shared/projects'
 import type { createGitExecutor } from '../../infrastructure/git'
 import type { createProjectRepository } from './repository'
 
@@ -11,6 +11,7 @@ export type ProjectService = ReturnType<typeof createProjectService>
 export function createProjectService(
   repository: ReturnType<typeof createProjectRepository>,
   inspect: Inspect,
+  onRegistered?: (project: Project) => void,
 ) {
   let pending: { token: string; selected: string; path: string; normalizedPath: string } | undefined
   let generation = 0
@@ -36,7 +37,9 @@ export function createProjectService(
       pending = { selected, path, normalizedPath, token }
       return { kind: 'confirmation', path, token }
     }
-    return repository.register({ path, normalizedPath })
+    const result = await repository.register({ path, normalizedPath })
+    if (result.kind === 'registered') onRegistered?.(result.project)
+    return result
   }
 
   async function safely(action: () => Promise<ProjectResult>): Promise<ProjectResult> {
