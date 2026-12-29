@@ -1,10 +1,10 @@
 import { expect, test } from 'vitest'
 import type { Project } from '../../../../shared/projects'
 import type { StatusSnapshot } from '../../../../shared/status'
-import { filterProjects, parentPath } from './model'
+import { filterProjects, parentPath, recentActivity } from './model'
 
 function project(id: string, name = '모아 Store'): Project {
-  return { id, name, path: `/work/${id}/${name}`, workspaceId: 'default' }
+  return { id, name, path: `/work/${id}/${name}`, workspaceId: 'default', lastOpenedAt: null }
 }
 
 function snapshot(id: string, time: number | null): StatusSnapshot {
@@ -25,6 +25,18 @@ function snapshot(id: string, time: number | null): StatusSnapshot {
   }
 }
 
+test('uses a newer history head if status failed without reviving stale history', () => {
+  const history = {
+    updatedAt: 500,
+    commits: [{ title: 'head', time: 30, oid: 'f'.repeat(40) }],
+    error: null,
+    refreshing: false,
+  }
+  const failed = { ...snapshot('p', 10), history, error: 'TIMEOUT' as const }
+  const row = { ...project('p'), lastOpenedAt: 20 }
+  expect(recentActivity(row, failed)).toBe(30)
+  expect(recentActivity(row, { ...failed, updatedAt: 600 })).toBe(20)
+})
 test('matches a partial name across case and Unicode composition without searching paths', () => {
   const projects = [project('first'), project('other', 'inventory')]
   const snapshots = new Map<string, StatusSnapshot>()
@@ -50,6 +62,26 @@ test('orders by commit time, preserves ties and puts missing commits last withou
     'empty',
   ])
   expect(projects.map(({ id }) => id)).toEqual(['unknown', 'old', 'new', 'empty', 'tie'])
+})
+
+test('uses the later of the last commit and a recorded successful launch for recent activity', () => {
+  const projects = [
+    { ...project('recent-commit'), lastOpenedAt: 1 },
+    { ...project('recent-launch'), lastOpenedAt: 40 },
+    { ...project('launch-only'), lastOpenedAt: 20 },
+    { ...project('unknown'), lastOpenedAt: null },
+  ]
+  const snapshots = new Map([
+    ['recent-commit', snapshot('recent-commit', 30)],
+    ['recent-launch', snapshot('recent-launch', 10)],
+    ['launch-only', snapshot('launch-only', null)],
+  ])
+  expect(filterProjects(projects, snapshots, '').map(({ id }) => id)).toEqual([
+    'recent-launch',
+    'recent-commit',
+    'launch-only',
+    'unknown',
+  ])
 })
 
 test.each([

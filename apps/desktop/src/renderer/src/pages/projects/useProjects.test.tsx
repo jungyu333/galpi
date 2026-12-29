@@ -8,8 +8,20 @@ import type { Project, ProjectApi, ProjectResult } from '../../../../shared/proj
 import type { StatusApi, StatusSnapshot } from '../../../../shared/status'
 import { useProjects } from './useProjects'
 
-const first: Project = { id: 'first', name: 'A', path: '/work/A', workspaceId: 'default' }
-const second: Project = { id: 'second', name: 'B', path: '/work/B', workspaceId: 'default' }
+const first: Project = {
+  id: 'first',
+  name: 'A',
+  path: '/work/A',
+  workspaceId: 'default',
+  lastOpenedAt: null,
+}
+const second: Project = {
+  id: 'second',
+  name: 'B',
+  path: '/work/B',
+  workspaceId: 'default',
+  lastOpenedAt: null,
+}
 const list = (projects: Project[]): ProjectResult => ({ kind: 'list', projects })
 const snapshot = (id: string, updatedAt: number, refreshing = false) => ({
   kind: 'snapshot' as const,

@@ -5,6 +5,7 @@ import profile from '../../../../prisma/migrations/0001_profile/migration.sql?ra
 import firstLaunch from '../../../../prisma/migrations/0002_first_launch/migration.sql?raw'
 import project from '../../../../prisma/migrations/0003_project/migration.sql?raw'
 import note from '../../../../prisma/migrations/0004_note/migration.sql?raw'
+import launchTool from '../../../../prisma/migrations/0005_launch_tool/migration.sql?raw'
 import { migrate } from './migrate'
 
 function validateProfiles(db: DatabaseSync) {
@@ -28,6 +29,7 @@ const migrations = [
   { version: 2, sql: firstLaunch, validate: validateProfiles },
   { version: 3, sql: project, validate: validateProfiles },
   { version: 4, sql: note, validate: validateProfiles },
+  { version: 5, sql: launchTool, validate: validateProfiles },
 ]
 
 export async function openDatabase(environmentDirectory: string) {

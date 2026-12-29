@@ -5,17 +5,27 @@ function normalizedName(name: string) {
   return name.normalize('NFC').toLowerCase()
 }
 
+export function recentActivity(project: Project, snapshot?: StatusSnapshot) {
+  const history = snapshot?.history
+  const newerHistory =
+    history?.updatedAt != null &&
+    (snapshot?.updatedAt == null || history.updatedAt > snapshot.updatedAt)
+  const commit = newerHistory ? history.commits[0]?.time : snapshot?.status?.lastCommit?.time
+  const opened = project.lastOpenedAt
+  return commit == null ? opened : opened == null ? commit : Math.max(commit, opened)
+}
+
 export function filterProjects(
   projects: Project[],
   snapshots: Map<string, StatusSnapshot>,
   search: string,
 ) {
   const query = normalizedName(search)
-  const commitTime = (id: string) =>
-    snapshots.get(id)?.status?.lastCommit?.time ?? Number.NEGATIVE_INFINITY
+  const time = (project: Project) =>
+    recentActivity(project, snapshots.get(project.id)) ?? Number.MIN_SAFE_INTEGER
   return projects
     .filter(({ name }) => normalizedName(name).includes(query))
-    .sort((a, b) => commitTime(b.id) - commitTime(a.id))
+    .sort((a, b) => time(b) - time(a))
 }
 
 export function parentPath(path: string) {

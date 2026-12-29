@@ -1,11 +1,15 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
+import type { ToolKind } from '../../../../shared/launcher'
 import { Button } from '../../shared/ui/Button'
-import { filterProjects, parentPath } from './model'
+import { filterProjects, parentPath, recentActivity } from './model'
 import { useProjects } from './useProjects'
 import { useNotes } from './useNotes'
 import { Notes } from './Notes'
 import { Registration } from './Registration'
 import { GitSummary, branch, stateLabel, dateLabel } from './GitSummary'
+import { LaunchActions } from './LaunchActions'
+import { ToolSettings } from './ToolSettings'
+import { useLauncher } from './useLauncher'
 
 function activity(time: number) {
   const date = new Date(time)
@@ -30,6 +34,13 @@ function Brand() {
 type Props = { selected?: string; select: (id: string) => void }
 export function Projects({ selected, select }: Props) {
   const { projects, snapshots, loading, failed, reload, refresh, prioritize } = useProjects()
+  const launcher = useLauncher(reload)
+  const [settingsEntry, setSettingsEntry] = useState<{
+    element: HTMLButtonElement
+    kind?: ToolKind
+  }>()
+  const settingsButton = useRef<HTMLButtonElement>(null)
+  const restore = useRef<HTMLButtonElement | undefined>(undefined)
   const [search, setSearch] = useState('')
   const [preview, setPreview] = useState<string>()
   const [cursor, setCursor] = useState<string>()
@@ -53,6 +64,16 @@ export function Projects({ selected, select }: Props) {
   useEffect(() => {
     if (!selected && current) select(current.id)
   }, [selected, current, select])
+  useLayoutEffect(() => {
+    if (!settingsEntry && restore.current) {
+      const target = restore.current.isConnected ? restore.current : settingsButton.current
+      target?.focus()
+      restore.current = undefined
+    }
+  }, [settingsEntry])
+  function openSettings(element: HTMLButtonElement, kind?: ToolKind) {
+    setSettingsEntry({ element, kind })
+  }
   useEffect(() => {
     const container = list.current
     if (!container) return
@@ -124,7 +145,30 @@ export function Projects({ selected, select }: Props) {
       <header className="flex items-center gap-4">
         <Brand />
         <span className="workspace">기본 작업 공간</span>
+        <Button
+          ref={settingsButton}
+          variant="secondary"
+          className="settings-button"
+          aria-haspopup="dialog"
+          onClick={(event) => openSettings(event.currentTarget)}
+        >
+          환경 설정
+        </Button>
       </header>
+      {settingsEntry && (
+        <ToolSettings
+          kind={settingsEntry.kind}
+          settings={launcher.settings}
+          busy={launcher.settingsBusy ?? (launcher.pending ? 'launch' : undefined)}
+          error={launcher.settingsError}
+          rescan={() => void launcher.readSettings(true)}
+          save={(kind, id) => void launcher.save(kind, id)}
+          close={() => {
+            restore.current = settingsEntry.element
+            setSettingsEntry(undefined)
+          }}
+        />
+      )}
       <div className={empty ? 'welcome' : 'register'}>
         {empty && (
           <>
@@ -211,6 +255,7 @@ export function Projects({ selected, select }: Props) {
                 const snapshot = snapshots.get(project.id)
                 const status = snapshot?.status
                 const state = stateLabel(snapshot)
+                const lastActivity = recentActivity(project, snapshot)
                 return (
                   <div
                     role="option"
@@ -244,16 +289,18 @@ export function Projects({ selected, select }: Props) {
                     )}
                     <div className="flex justify-between items-center gap-2 muted">
                       {status && <span className="mono truncate">{branch(status)}</span>}
-                      {state ? (
-                        <span className={snapshot?.error ? 'error' : ''}>{state}</span>
-                      ) : (
-                        status?.lastCommit && (
-                          <time aria-label={dateLabel(status.lastCommit.time)}>
-                            {activity(status.lastCommit.time)}
-                          </time>
-                        )
+                      {state && <span className={snapshot?.error ? 'error' : ''}>{state}</span>}
+                      {!state && lastActivity != null && (
+                        <time aria-label={'최근 활동 ' + dateLabel(lastActivity)}>
+                          {activity(lastActivity)}
+                        </time>
                       )}
                     </div>
+                    {state && lastActivity != null && (
+                      <time className="muted" aria-label={'최근 활동 ' + dateLabel(lastActivity)}>
+                        {activity(lastActivity)}
+                      </time>
+                    )}
                   </div>
                 )
               })}
@@ -274,6 +321,13 @@ export function Projects({ selected, select }: Props) {
                 setShowDetail(false)
                 requestAnimationFrame(() => input.current?.focus())
               }}
+              actions={
+                <LaunchActions
+                  projectId={current.id}
+                  launcher={launcher}
+                  openSettings={openSettings}
+                />
+              }
             >
               <Notes projectId={current.id} state={notes} />
             </GitSummary>

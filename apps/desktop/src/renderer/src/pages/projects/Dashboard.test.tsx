@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
 import type { Note, NoteApi } from '../../../../shared/notes'
+import type { LaunchSettings } from '../../../../shared/launcher'
 import { Projects } from './Projects'
 
 const projects = ['a', 'b'].map((id) => ({
@@ -10,6 +11,7 @@ const projects = ['a', 'b'].map((id) => ({
   name: id,
   path: '/work/' + id,
   workspaceId: 'default',
+  lastOpenedAt: null as number | null,
 }))
 const note: Note = {
   id: 'n',
@@ -29,7 +31,11 @@ const history = {
 }
 const notesResult = (notes: Note[]) => ({ kind: 'notes' as const, notes })
 const button = (name: string) => screen.getByRole('button', { name })
-function setup(initial: Note[] = []) {
+function setup(
+  initial: Note[] = [],
+  initialProjects = projects,
+  firstSettings?: Promise<LaunchSettings>,
+) {
   const client = new QueryClient()
   const listeners = new Set<(id: string) => void>()
   const notes = {
@@ -53,10 +59,29 @@ function setup(initial: Note[] = []) {
     prioritize: vi.fn(async () => ({ kind: 'ok' })),
     onChanged: () => () => {},
   }
+  const projectApi = {
+    list: vi.fn(async () => ({ kind: 'list', projects: initialProjects })),
+    onChanged: () => () => {},
+  }
+  const launcher = {
+    launchSettings: vi.fn().mockResolvedValue({
+      available: ['pycharm', 'terminal'],
+      editor: null,
+      terminal: 'terminal',
+    }),
+    saveTool: vi.fn().mockResolvedValue({
+      available: ['pycharm', 'terminal'],
+      editor: 'pycharm',
+      terminal: 'terminal',
+    }),
+    launchProject: vi.fn().mockResolvedValue({ ok: false, error: 'unconfigured' }),
+  }
+  if (firstSettings) launcher.launchSettings.mockReturnValueOnce(firstSettings)
   vi.stubGlobal('galpi', {
     notes,
     status,
-    projects: { list: async () => ({ kind: 'list', projects }), onChanged: () => () => {} },
+    projects: projectApi,
+    launcher,
   })
   const view = (selected: string) => (
     <QueryClientProvider client={client}>
@@ -64,7 +89,14 @@ function setup(initial: Note[] = []) {
     </QueryClientProvider>
   )
   const component = render(view('a'))
-  return { notes, status, listeners, select: (id: string) => component.rerender(view(id)) }
+  return {
+    notes,
+    status,
+    listeners,
+    launcher,
+    projectApi,
+    select: (id: string) => component.rerender(view(id)),
+  }
 }
 afterEach(() => {
   cleanup()
@@ -272,3 +304,201 @@ test.each(['취소', '저장'])(
     expect(document.activeElement).toBe(button('수정'))
   },
 )
+
+function setupDialog() {
+  HTMLDialogElement.prototype.showModal = function () {
+    this.open = true
+  }
+  HTMLDialogElement.prototype.close = function () {
+    this.open = false
+  }
+}
+
+test('recovers from an unconfigured editor without launching again or losing the current draft', async () => {
+  setupDialog()
+  const { launcher, projectApi } = setup()
+  await screen.findByText(/첫 갈피/)
+  fireEvent.click(button('갈피 꽂기'))
+  const draft = screen.getByRole<HTMLInputElement>('textbox', { name: '갈피 내용' })
+  fireEvent.change(draft, { target: { value: '실행 실패 후에도 남는 초안' } })
+  fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'a' } })
+  const launch = button('에디터 열기')
+  fireEvent.click(launch)
+  expect(await screen.findByRole('alert')).toBeTruthy()
+  expect(launcher.launchProject).toHaveBeenCalledWith('a', 'editor')
+  expect(projectApi.list).toHaveBeenCalledTimes(1)
+  fireEvent.click(button('도구 설정으로 이동'))
+  const settings = screen.getByRole('dialog', { name: '환경 설정' })
+  const editor = within(settings).getByRole<HTMLSelectElement>('combobox', { name: '기본 에디터' })
+  expect(document.activeElement).toBe(editor)
+  fireEvent.change(editor, { target: { value: 'pycharm' } })
+  await waitFor(() => expect(editor.value).toBe('pycharm'))
+  expect(launcher.saveTool).toHaveBeenCalledWith('editor', 'pycharm')
+  fireEvent.click(within(settings).getByRole('button', { name: '닫기' }))
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(document.activeElement).toBe(launch)
+  expect(screen.queryByRole('alert')).toBeNull()
+  expect(draft.value).toBe('실행 실패 후에도 남는 초안')
+  expect(screen.getByRole<HTMLInputElement>('searchbox').value).toBe('a')
+  expect(launcher.launchProject).toHaveBeenCalledTimes(1)
+})
+
+test('blocks duplicate launches and refreshes recent activity after a recorded successful launch', async () => {
+  setupDialog()
+  const { launcher, projectApi, select } = setup()
+  let finish!: (result: { ok: true; lastOpenedAt: number }) => void
+  launcher.launchProject.mockReturnValueOnce(
+    new Promise((resolve) => {
+      finish = resolve
+    }),
+  )
+  select('b')
+  await screen.findByText('/work/b')
+  const launch = button('터미널 열기')
+  fireEvent.click(launch)
+  fireEvent.click(launch)
+  expect(launcher.launchProject).toHaveBeenCalledExactlyOnceWith('b', 'terminal')
+  fireEvent.click(button('환경 설정'))
+  const settings = within(screen.getByRole('dialog', { name: '환경 설정' }))
+  fireEvent.change(settings.getByRole('combobox', { name: '기본 에디터' }), {
+    target: { value: 'pycharm' },
+  })
+  expect(launcher.saveTool).not.toHaveBeenCalled()
+  fireEvent.click(settings.getByRole('button', { name: '닫기' }))
+  projectApi.list.mockResolvedValueOnce({
+    kind: 'list',
+    projects: [projects[0], { ...projects[1], lastOpenedAt: 3000 }],
+  })
+  await act(async () => finish({ ok: true, lastOpenedAt: 3000 }))
+  await waitFor(() =>
+    expect(screen.getAllByRole('option').map((row) => row.id)).toEqual(['row-b', 'row-a']),
+  )
+  expect(screen.getByText('/work/b')).toBeTruthy()
+})
+
+test('blocks launching with stale settings after closing the dialog during a failed save', async () => {
+  setupDialog()
+  const { launcher } = setup()
+  let fail!: (error: Error) => void
+  launcher.saveTool.mockReturnValueOnce(
+    new Promise((_, reject) => {
+      fail = reject
+    }),
+  )
+
+  await screen.findByText('/work/a')
+  fireEvent.click(button('환경 설정'))
+  const fields = within(screen.getByRole('dialog', { name: '환경 설정' }))
+  fireEvent.change(fields.getByRole('combobox', { name: '기본 에디터' }), {
+    target: { value: 'pycharm' },
+  })
+  fireEvent.click(fields.getByRole('button', { name: '닫기' }))
+  fireEvent.click(button('에디터 열기'))
+  expect(launcher.launchProject).not.toHaveBeenCalled()
+
+  await act(async () => fail(new Error('Lost response')))
+  fireEvent.click(button('에디터 열기'))
+  expect(launcher.launchProject).not.toHaveBeenCalled()
+  fireEvent.click(button('환경 설정'))
+  const recovery = within(screen.getByRole('dialog', { name: '환경 설정' }))
+  launcher.launchSettings.mockResolvedValueOnce({
+    available: ['pycharm'],
+    editor: 'pycharm',
+    terminal: null,
+  })
+  fireEvent.click(recovery.getByRole('button', { name: '설치된 도구 다시 찾기' }))
+  const editor = recovery.getByRole<HTMLSelectElement>('combobox', { name: '기본 에디터' })
+  await waitFor(() => expect(editor.value).toBe('pycharm'))
+  fireEvent.click(recovery.getByRole('button', { name: '닫기' }))
+  fireEvent.click(button('에디터 열기'))
+  expect(launcher.launchProject).toHaveBeenCalledExactlyOnceWith('a', 'editor')
+})
+
+test('waits for the initial settings read before allowing an execution request', async () => {
+  let complete!: (settings: LaunchSettings) => void
+  const firstSettings = new Promise<LaunchSettings>((resolve) => {
+    complete = resolve
+  })
+  const { launcher } = setup([], projects, firstSettings)
+  const launch = await screen.findByRole('button', { name: '에디터 열기' })
+  fireEvent.click(launch)
+  expect(launcher.launchProject).not.toHaveBeenCalled()
+
+  await act(async () => complete({ available: ['pycharm'], editor: 'pycharm', terminal: null }))
+  fireEvent.click(launch)
+  expect(launcher.launchProject).toHaveBeenCalledExactlyOnceWith('a', 'editor')
+})
+
+test('retains an unavailable editor warning after changing only the terminal', async () => {
+  setupDialog()
+  const { launcher } = setup(
+    [],
+    projects,
+    Promise.resolve({ available: ['pycharm', 'terminal'], editor: 'pycharm', terminal: null }),
+  )
+  launcher.launchProject.mockResolvedValueOnce({ ok: false, error: 'unavailable' })
+  fireEvent.click(await screen.findByRole('button', { name: '에디터 열기' }))
+  await screen.findByRole('alert')
+  fireEvent.click(button('도구 설정으로 이동'))
+  const dialog = within(screen.getByRole('dialog'))
+  const terminal = dialog.getByRole<HTMLSelectElement>('combobox', { name: '기본 터미널' })
+  fireEvent.change(terminal, { target: { value: 'terminal' } })
+  await waitFor(() => expect(terminal.value).toBe('terminal'))
+  fireEvent.click(dialog.getByRole('button', { name: '닫기' }))
+  expect(screen.queryByRole('alert')).toBeTruthy()
+})
+test('clears the unavailable notice after a rescan finds the configured tool again', async () => {
+  setupDialog()
+  const { launcher } = setup(
+    [],
+    projects,
+    Promise.resolve({
+      available: ['terminal'],
+      editor: 'pycharm',
+      terminal: 'terminal',
+    }),
+  )
+  launcher.launchProject.mockResolvedValueOnce({ ok: false, error: 'unavailable' })
+  fireEvent.click(await screen.findByRole('button', { name: '에디터 열기' }))
+  expect(await screen.findByRole('alert')).toBeTruthy()
+  fireEvent.click(button('도구 설정으로 이동'))
+
+  const dialog = screen.getByRole('dialog', { name: '환경 설정' })
+  launcher.launchSettings.mockResolvedValueOnce({
+    available: ['pycharm', 'terminal'],
+    editor: 'pycharm',
+    terminal: 'terminal',
+  })
+  fireEvent.click(within(dialog).getByRole('button', { name: '설치된 도구 다시 찾기' }))
+  await waitFor(() => expect(within(dialog).queryByText(/사용할 수 없음/)).toBeNull())
+  fireEvent.click(within(dialog).getByRole('button', { name: '닫기' }))
+  expect(screen.queryByRole('alert')).toBeNull()
+  expect(launcher.launchProject).toHaveBeenCalledTimes(1)
+})
+
+test('opens settings with no registered projects and can retry a failed rescan', async () => {
+  setupDialog()
+  const { launcher } = setup([], [])
+  await screen.findByText('첫 프로젝트를 등록하세요')
+  fireEvent.click(button('환경 설정'))
+  const settings = screen.getByRole('dialog', { name: '환경 설정' })
+  const list = within(settings)
+  const rescan = list.getByRole('button', { name: '설치된 도구 다시 찾기' })
+  launcher.launchSettings.mockRejectedValueOnce(new Error('Scan unavailable'))
+  fireEvent.click(rescan)
+  expect(await list.findByRole('alert')).toBeTruthy()
+  launcher.launchSettings.mockResolvedValueOnce({
+    editor: 'pycharm',
+    terminal: null,
+    available: [],
+  })
+  fireEvent.click(rescan)
+  await waitFor(() =>
+    expect(list.getByRole<HTMLSelectElement>('combobox', { name: '기본 에디터' }).value).toBe(
+      'pycharm',
+    ),
+  )
+  expect(launcher.launchSettings).toHaveBeenLastCalledWith(true)
+  expect(list.getByText('PyCharm (사용할 수 없음)')).toBeTruthy()
+  expect(launcher.launchProject).not.toHaveBeenCalled()
+})

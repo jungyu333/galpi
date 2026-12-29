@@ -6,7 +6,13 @@ import type { ProjectApi, ProjectResult } from '../../../../shared/projects'
 import { api } from '../../shared/api/api'
 import { Registration } from './Registration'
 
-const project = { id: 'project-id', workspaceId: 'workspace-id', name: '모아', path: '/작업/모아' }
+const project = {
+  id: 'project-id',
+  workspaceId: 'workspace-id',
+  name: '모아',
+  path: '/작업/모아',
+  lastOpenedAt: null,
+}
 const confirmation = { kind: 'confirmation', token: 'token', path: project.path } as const
 const projects = {
   register: vi.fn<ProjectApi['register']>(),

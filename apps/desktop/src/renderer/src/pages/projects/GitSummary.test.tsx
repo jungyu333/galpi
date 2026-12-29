@@ -5,7 +5,13 @@ import type { GitStatus, StatusSnapshot } from '../../../../shared/status'
 import { GitSummary } from './GitSummary'
 
 afterEach(cleanup)
-const project = { id: '1', name: '모아', workspaceId: 'default', path: '/작업/모아' }
+const project = {
+  id: '1',
+  name: '모아',
+  workspaceId: 'default',
+  path: '/작업/모아',
+  lastOpenedAt: null,
+}
 const status: GitStatus = {
   branch: 'main',
   unborn: false,

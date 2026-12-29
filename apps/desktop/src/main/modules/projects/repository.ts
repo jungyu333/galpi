@@ -1,19 +1,29 @@
 import { PathError, resolveDirectory } from '../../platform/paths'
 import { basename } from 'node:path'
 import { Prisma, type PrismaClient } from '../../generated/prisma/client'
+import type { Project } from '../../../shared/projects'
 
-const select = { id: true, name: true, path: true, workspaceId: true } as const
+const select = { id: true, name: true, path: true, workspaceId: true, lastOpenedAt: true } as const
 
-export type Project = Prisma.ProjectGetPayload<{ select: typeof select }>
+function toProject({
+  id,
+  name,
+  path,
+  workspaceId,
+  lastOpenedAt,
+}: Prisma.ProjectGetPayload<{ select: typeof select }>): Project {
+  return { id, name, path, workspaceId, lastOpenedAt: lastOpenedAt?.getTime() ?? null }
+}
 
 export function createProjectRepository(client: PrismaClient, resolveRoot = resolveDirectory) {
   const storage = {
-    list(): Promise<Project[]> {
-      return client.project.findMany({
+    async list(): Promise<Project[]> {
+      const projects = await client.project.findMany({
         where: { deletedAt: null },
         orderBy: { id: 'asc' },
         select,
       })
+      return projects.map(toProject)
     },
 
     async register(root: { path: string; normalizedPath: string }) {
@@ -32,13 +42,12 @@ export function createProjectRepository(client: PrismaClient, resolveRoot = reso
       })
       const exact = candidates.find((candidate) => candidate.normalizedPath === root.normalizedPath)
       if (exact) {
-        const { id, name, path, workspaceId } = exact
-        return { kind: 'duplicate', project: { id, name, path, workspaceId } } as const
+        return { kind: 'duplicate', project: toProject(exact) } as const
       }
       for (const { normalizedPath, ...project } of candidates) {
         try {
           if ((await resolveRoot(normalizedPath)) === root.normalizedPath)
-            return { kind: 'duplicate', project } as const
+            return { kind: 'duplicate', project: toProject(project) } as const
         } catch (error) {
           if (error instanceof PathError) {
             if (error.code === 'MISSING' || error.code === 'NOT_WORKTREE') continue
@@ -62,7 +71,7 @@ export function createProjectRepository(client: PrismaClient, resolveRoot = reso
           },
           select,
         })
-        return { kind: 'registered', project } as const
+        return { kind: 'registered', project: toProject(project) } as const
       } catch (error) {
         // The partial unique index arbitrates simultaneous registrations across workspaces.
         if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== 'P2002') {
@@ -73,7 +82,7 @@ export function createProjectRepository(client: PrismaClient, resolveRoot = reso
           select,
         })
         if (!existing) throw error
-        return { kind: 'duplicate', project: existing } as const
+        return { kind: 'duplicate', project: toProject(existing) } as const
       }
     },
   }

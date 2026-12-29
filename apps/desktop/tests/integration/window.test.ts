@@ -58,9 +58,15 @@ test('isolates concurrent windows and exposes no system bridge', async () => {
     expect(first.data).not.toBe(second.data)
     const page = first.page
     expect(await page.evaluate(() => Object.keys(window.galpi).sort())).toEqual([
+      'launcher',
       'notes',
       'projects',
       'status',
+    ])
+    expect(await page.evaluate(() => Object.keys(window.galpi.launcher).sort())).toEqual([
+      'launchProject',
+      'launchSettings',
+      'saveTool',
     ])
     expect(await page.evaluate(() => Object.keys(window.galpi.notes).sort())).toEqual([
       'create',

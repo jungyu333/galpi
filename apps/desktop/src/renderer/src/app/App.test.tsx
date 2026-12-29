@@ -7,6 +7,7 @@ const projects = ['가', '나'].map((id) => ({
   id,
   name: '모아',
   workspaceId: 'default',
+  lastOpenedAt: null,
   path: '/작업/' + id + '/모아',
 }))
 function mount(items = projects) {

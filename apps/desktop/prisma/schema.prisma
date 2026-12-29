@@ -15,6 +15,7 @@ model Profile {
   updatedAt   DateTime         @updatedAt
   workspaces  Workspace[]
   settings    ProfileSettings?
+  launchTools LaunchTool[]
 }
 
 model Workspace {
@@ -32,17 +33,40 @@ model Workspace {
 }
 
 model ProfileSettings {
-  id                 String   @id @default(uuid(7))
-  profileId          String   @unique
-  profile            Profile  @relation(fields: [profileId], references: [id], onDelete: Restrict)
+  id                 String      @id @default(uuid(7))
+  profileId          String      @unique
+  profile            Profile     @relation(fields: [profileId], references: [id], onDelete: Restrict)
   quickPopupShortcut String?
   noteShortcut       String?
-  autoLaunch         Boolean  @default(false)
-  refreshInterval    Int      @default(30)
-  scanDepth          Int      @default(3)
-  theme              String   @default("system")
-  createdAt          DateTime @default(now())
-  updatedAt          DateTime @updatedAt
+  autoLaunch         Boolean     @default(false)
+  refreshInterval    Int         @default(30)
+  scanDepth          Int         @default(3)
+  theme              String      @default("system")
+  defaultEditorId    String?
+  defaultEditor      LaunchTool? @relation("DefaultEditor", fields: [defaultEditorId], references: [id], onDelete: SetNull)
+  defaultTerminalId  String?
+  defaultTerminal    LaunchTool? @relation("DefaultTerminal", fields: [defaultTerminalId], references: [id], onDelete: SetNull)
+  createdAt          DateTime    @default(now())
+  updatedAt          DateTime    @updatedAt
+}
+
+model LaunchTool {
+  id          String            @id @default(uuid(7))
+  profileId   String
+  profile     Profile           @relation(fields: [profileId], references: [id], onDelete: Restrict)
+  key         String
+  type        String
+  name        String
+  executable  String
+  // JSON-encoded argument array. It is never interpreted as a shell command.
+  arguments   String
+  isCustom    Boolean           @default(false)
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+  editorFor   ProfileSettings[] @relation("DefaultEditor")
+  terminalFor ProfileSettings[] @relation("DefaultTerminal")
+
+  @@unique([profileId, key])
 }
 
 model Project {

@@ -1,3 +1,8 @@
+import { createLaunchRepository } from './modules/launcher/repository'
+import { createLauncher } from './modules/launcher/service'
+import { installLauncher } from './electron/launcher'
+import { discoverTools, openTool } from './platform/launcher'
+import { toolKinds, type LaunchTool } from '../shared/launcher'
 import { installNotes } from './electron/notes'
 import { createNoteRepository } from './modules/notes/repository'
 import { createNoteService } from './modules/notes/service'
@@ -145,6 +150,7 @@ async function start(): Promise<void> {
   // Keep the single-instance lock until database shutdown finishes.
   const storage = openDatabase(environment.directory)
   const git = createGitExecutor()
+  let drainLauncher: () => Promise<void> = () => Promise.resolve()
   let shuttingDown = false
   let closed = false
   app.on('before-quit', (event) => {
@@ -155,7 +161,10 @@ async function start(): Promise<void> {
     git.close()
     void storage
       .then(
-        (database) => database.close(),
+        async (database) => {
+          await drainLauncher()
+          await database.close()
+        },
         () => undefined,
       )
       .catch(() => {
@@ -191,6 +200,27 @@ async function start(): Promise<void> {
   const registered = await repository.list()
   if (shuttingDown) return
   const window = createMainWindow(environment.name)
+  // Test builds must never start a real editor or terminal.
+  const launcher = createLauncher(
+    createLaunchRepository(database.client),
+    git.inspect,
+    mode === 'test'
+      ? async (): Promise<LaunchTool[]> =>
+          (['pycharm', 'vscode', 'terminal'] as const).map((id) => ({
+            id,
+            kind: toolKinds[id],
+            executable: 'test-' + id,
+            args: [],
+          }))
+      : discoverTools,
+    mode === 'test'
+      ? async (_, root) => {
+          if (root !== process.env.GALPI_TEST_EXPECTED_ROOT) throw Error('Unexpected test target')
+        }
+      : openTool,
+  )
+  drainLauncher = launcher.close
+  app.once('before-quit', installLauncher(window, rendererUrl, launcher))
   const statuses = createStatusService(
     git.readStatus,
     (id) => {

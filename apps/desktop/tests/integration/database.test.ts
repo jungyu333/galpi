@@ -253,7 +253,15 @@ test('upgrades version 2 with a WAL backup and preserves all existing profile da
     const storage = await openDatabase(directory)
     await storage.close()
     await finalizeHandles()
-    expect(readStorageState()).toEqual({ ...original, version: 4 })
+    expect(readStorageState()).toEqual({
+      ...original,
+      version: 5,
+      settings: original.settings.map((row) => ({
+        ...row,
+        defaultEditorId: null,
+        defaultTerminalId: null,
+      })),
+    })
     const backups = join(directory, 'database', 'backups')
     const files = await readdir(backups)
     expect(files).toHaveLength(1)
@@ -293,7 +301,15 @@ test('upgrades version 3 with a WAL backup and preserves registered projects', a
     const original = readStorageState()
     const storage = await openDatabase(directory)
     try {
-      expect(readStorageState()).toEqual({ ...original, version: 4 })
+      expect(readStorageState()).toEqual({
+        ...original,
+        version: 5,
+        settings: original.settings.map((row) => ({
+          ...row,
+          defaultEditorId: null,
+          defaultTerminalId: null,
+        })),
+      })
       expect(writer.prepare('SELECT * FROM Project').all()).toEqual(projects)
       expect(writer.prepare('SELECT * FROM Note').all()).toEqual([])
     } finally {

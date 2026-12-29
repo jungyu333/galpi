@@ -1,7 +1,8 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 import type { NoteApi } from '../shared/notes'
 import type { StatusApi } from '../shared/status'
-import { channels, noteChannels, statusChannels } from '../shared/channels'
+import { channels, noteChannels, statusChannels, launchChannels } from '../shared/channels'
+import type { LauncherApi } from '../shared/launcher'
 import type { ProjectApi } from '../shared/projects'
 
 const projects: ProjectApi = {
@@ -45,4 +46,9 @@ const notes: NoteApi = {
     }
   },
 }
-contextBridge.exposeInMainWorld('galpi', { projects, status, notes })
+const launcher: LauncherApi = {
+  launchSettings: (...args) => ipcRenderer.invoke(launchChannels.launchSettings, ...args),
+  saveTool: (...args) => ipcRenderer.invoke(launchChannels.saveTool, ...args),
+  launchProject: (...args) => ipcRenderer.invoke(launchChannels.launchProject, ...args),
+}
+contextBridge.exposeInMainWorld('galpi', { projects, status, notes, launcher })
