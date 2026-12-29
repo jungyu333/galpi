@@ -17,6 +17,7 @@ import { setImmediate } from 'node:timers/promises'
 import { afterEach, beforeEach, expect, test } from 'vitest'
 import profileSql from '../../prisma/migrations/0001_profile/migration.sql?raw'
 import firstLaunchSql from '../../prisma/migrations/0002_first_launch/migration.sql?raw'
+import projectSql from '../../prisma/migrations/0003_project/migration.sql?raw'
 import { migrate } from '../../src/main/infrastructure/database/migrate'
 import { openDatabase } from '../../src/main/infrastructure/database'
 
@@ -213,9 +214,10 @@ test.each([
     VALUES ('0190a000-0000-7000-8000-000000000001', CURRENT_TIMESTAMP)`,
   ],
 ])('rejects incomplete version 2 storage twice without resetting data (%s)', async (_, sql) => {
-  const database = await openDatabase(directory)
-  await database.close()
-  await finalizeHandles()
+  await migrate(directory, [
+    { version: 1, sql: profileSql },
+    { version: 2, sql: firstLaunchSql },
+  ])
   const sqlite = new DatabaseSync(databasePath)
   try {
     sqlite.exec(sql)
@@ -234,6 +236,70 @@ test.each([
     expect(await readFile(databasePath)).toEqual(original)
   }
 })
+
+test('upgrades version 2 with a WAL backup and preserves all existing profile data', async () => {
+  await migrate(directory, [
+    { version: 1, sql: profileSql },
+    { version: 2, sql: firstLaunchSql },
+  ])
+  const writer = new DatabaseSync(databasePath)
+  try {
+    writer.exec(`
+      UPDATE Profile SET displayName = '사용자';
+      UPDATE Workspace SET name = '업무';
+      UPDATE ProfileSettings SET theme = 'dark', scanDepth = 5;
+    `)
+    const original = readStorageState()
+    const storage = await openDatabase(directory)
+    await storage.close()
+    await finalizeHandles()
+    expect(readStorageState()).toEqual({ ...original, version: 3 })
+    const backups = join(directory, 'database', 'backups')
+    const files = await readdir(backups)
+    expect(files).toHaveLength(1)
+    const copy = new DatabaseSync(join(backups, files[0]), { readOnly: true })
+    try {
+      expect(copy.prepare('PRAGMA user_version').get()?.user_version).toBe(2)
+      expect(copy.prepare('SELECT * FROM ProfileSettings').all()).toEqual(original.settings)
+      expect(copy.prepare('SELECT * FROM Profile').all()).toEqual(original.profiles)
+      expect(copy.prepare('SELECT * FROM Workspace').all()).toEqual(original.workspaces)
+    } finally {
+      copy.close()
+    }
+  } finally {
+    writer.close()
+  }
+})
+
+test.each(['blocked backup', 'failed SQL'])(
+  'preserves version 2 after a %s during the project upgrade',
+  async (failure) => {
+    const existing = [
+      { version: 1, sql: profileSql },
+      { version: 2, sql: firstLaunchSql },
+    ]
+    await migrate(directory, existing)
+    const before = readStorageState()
+    if (failure === 'blocked backup') {
+      await writeFile(join(directory, 'database', 'backups'), 'blocked')
+      await expect(openDatabase(directory)).rejects.toThrow()
+    } else {
+      const sql = projectSql + '\nSELECT * FROM missing_after_project;'
+      await expect(migrate(directory, [...existing, { version: 3, sql }])).rejects.toThrow(
+        /missing_after_project/,
+      )
+    }
+    expect(readStorageState()).toEqual(before)
+    const db = new DatabaseSync(databasePath, { readOnly: true })
+    try {
+      expect(
+        db.prepare("SELECT name FROM sqlite_schema WHERE name = 'Project'").get(),
+      ).toBeUndefined()
+    } finally {
+      db.close()
+    }
+  },
+)
 
 test.each([false, true])(
   'rolls back a failure after seeding all three records with existing storage = %s',

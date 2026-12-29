@@ -60,3 +60,12 @@ it('reports directory preparation failures without changing conflicting files or
   expect(errors).toHaveLength(2)
   expect(errors.join('')).not.toContain(root)
 })
+
+it('hides only automated test windows unless explicitly requested', async () => {
+  const { shouldShowWindow } = await import('./environment')
+  expect(shouldShowWindow('test', undefined)).toBe(false)
+  expect(shouldShowWindow('test', '0')).toBe(false)
+  expect(shouldShowWindow('test', '1')).toBe(true)
+  for (const mode of ['development', 'production'])
+    expect(shouldShowWindow(mode, undefined)).toBe(true)
+})

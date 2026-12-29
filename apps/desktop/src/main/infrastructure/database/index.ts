@@ -1,12 +1,31 @@
+import type { DatabaseSync } from 'node:sqlite'
 import { PrismaLibSql } from '@prisma/adapter-libsql'
 import { PrismaClient } from '../../generated/prisma/client'
 import profile from '../../../../prisma/migrations/0001_profile/migration.sql?raw'
 import firstLaunch from '../../../../prisma/migrations/0002_first_launch/migration.sql?raw'
+import project from '../../../../prisma/migrations/0003_project/migration.sql?raw'
 import { migrate } from './migrate'
+
+function validateProfiles(db: DatabaseSync) {
+  const incomplete = db
+    .prepare(
+      `
+    SELECT 1 WHERE NOT EXISTS (SELECT 1 FROM Profile)
+    OR EXISTS (
+      SELECT 1 FROM Profile p
+      WHERE (SELECT COUNT(*) FROM ProfileSettings WHERE profileId = p.id) <> 1
+      OR (SELECT COUNT(*) FROM Workspace WHERE profileId = p.id AND isDefault = 1) <> 1
+    )
+  `,
+    )
+    .get()
+  if (incomplete) throw new Error('Incomplete local profile')
+}
 
 const migrations = [
   { version: 1, sql: profile },
-  { version: 2, sql: firstLaunch },
+  { version: 2, sql: firstLaunch, validate: validateProfiles },
+  { version: 3, sql: project, validate: validateProfiles },
 ]
 
 export async function openDatabase(environmentDirectory: string) {

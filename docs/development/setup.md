@@ -86,6 +86,8 @@ DB가 유실됐거나 비어 있거나 다른 앱의 파일이면 초기화를 �
 
 WAL 전환만 재시도할 때는 직전 WAL 전환용 백업을 교체해 이전 스키마 백업을 보존한다. 앱을 강제로 종료하면 앱 폴더의 `.initial-*` 또는 `database/backups/.snapshot-*` 임시 폴더가 남을 수 있다. 앱을 완전히 종료하고 전체 폴더를 보관한 뒤 해당 실행에서 생긴 임시 폴더인지 확인한다. 확인된 폴더만 별도 안전한 위치로 옮기고, 앱을 다시 실행해 데이터가 정상인지 확인한 뒤 불필요한 임시 사본을 정리한다. 출처가 불분명하면 그대로 보존한다.
 
+자동 통합 검사는 실제 Electron 창을 숨긴 채 실행한다. 개발·정식 창에는 영향을 주지 않는다. 화면을 직접 확인할 때만 macOS에서 `GALPI_SHOW_TEST_WINDOW=1 pnpm test:integration`을 실행한다. Windows PowerShell에서는 `cmd /c "set GALPI_SHOW_TEST_WINDOW=1&& pnpm test:integration"`으로 해당 실행에만 적용한다.
+
 workspace에 정의된 품질 및 테스트 명령은 다음과 같다.
 
 ```sh

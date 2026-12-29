@@ -1,11 +1,16 @@
 import { isAbsolute, join, relative, sep } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { app, BrowserWindow, Menu, session, dialog, shell } from 'electron'
-import { prepareDirectories, resolveEnvironment } from './app/environment'
+import { prepareDirectories, resolveEnvironment, shouldShowWindow } from './app/environment'
 import { openDatabase } from './infrastructure/database'
+import { createGitExecutor } from './infrastructure/git'
+import { createProjectService } from './modules/projects/service'
+import { createProjectRepository } from './modules/projects/repository'
+import { installProjects } from './electron/projects'
 import devIcon from './electron/dev-icon.png?asset'
 
 const mode = import.meta.env.MODE
+const showWindow = shouldShowWindow(mode, process.env.GALPI_SHOW_TEST_WINDOW)
 const isDevelopment = mode === 'development'
 const developmentOrigin = 'http://127.0.0.1:5173'
 const hotReloadOrigin = 'ws://127.0.0.1:5173'
@@ -33,6 +38,7 @@ function isAllowedRequest(requestUrl: string): boolean {
 
 function createMainWindow(title: string): BrowserWindow {
   const window = new BrowserWindow({
+    show: showWindow,
     width: 960,
     height: 640,
     backgroundColor: '#f8f5ed',
@@ -73,6 +79,7 @@ function createMainWindow(title: string): BrowserWindow {
 
 async function start(): Promise<void> {
   const environment = resolveEnvironment(mode, app.getPath('appData'))
+  if (!showWindow && process.platform === 'darwin') app.setActivationPolicy('accessory')
   app.setName(environment.name)
   if (process.platform === 'win32') {
     app.setAppUserModelId(environment.id)
@@ -101,7 +108,7 @@ async function start(): Promise<void> {
 
   app.on('second-instance', () => {
     const [window] = BrowserWindow.getAllWindows()
-    if (window && !window.isDestroyed()) {
+    if (showWindow && window && !window.isDestroyed()) {
       if (window.isMinimized()) {
         window.restore()
       }
@@ -131,6 +138,7 @@ async function start(): Promise<void> {
 
   // Keep the single-instance lock until database shutdown finishes.
   const storage = openDatabase(environment.directory)
+  const git = createGitExecutor()
   let shuttingDown = false
   let closed = false
   app.on('before-quit', (event) => {
@@ -138,6 +146,7 @@ async function start(): Promise<void> {
     event.preventDefault()
     if (shuttingDown) return
     shuttingDown = true
+    git.close()
     void storage
       .then(
         (database) => database.close(),
@@ -152,8 +161,9 @@ async function start(): Promise<void> {
       })
   })
 
+  let database
   try {
-    await storage
+    database = await storage
   } catch {
     if (shuttingDown) return
     if (mode !== 'test') {
@@ -172,6 +182,12 @@ async function start(): Promise<void> {
   }
   if (shuttingDown) return
   const window = createMainWindow(environment.name)
+  // Registration reports unavailable Git without blocking access to saved projects.
+  void git.checkVersion().then((available) => {
+    if (!available && !shuttingDown) console.warn('Local Git is unavailable.')
+  })
+  const projects = createProjectService(createProjectRepository(database.client), git.inspect)
+  app.once('before-quit', installProjects(window, rendererUrl, projects))
   if (isDevelopment) {
     await window.loadURL(rendererUrl)
   } else {

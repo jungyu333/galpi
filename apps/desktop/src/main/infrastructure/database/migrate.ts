@@ -18,7 +18,11 @@ import { backup, constants, DatabaseSync } from 'node:sqlite'
 // SQLite application_id spells GALP and distinguishes our files from unrelated schemas.
 const applicationId = 0x47414c50
 
-export type Migration = { version: number; sql: string }
+export type Migration = {
+  version: number
+  sql: string
+  validate?: (db: DatabaseSync) => void
+}
 
 function verify(db: DatabaseSync) {
   if (db.prepare('PRAGMA application_id').get()?.application_id !== applicationId) {
@@ -186,9 +190,11 @@ async function upgrade(
       db.exec('BEGIN IMMEDIATE')
       if (fresh) db.exec('PRAGMA application_id = ' + applicationId)
       if (verify(db) !== version) throw new Error('Database version changed')
+      if (!fresh) migrations[version - 1].validate?.(db)
       if (!fresh) await snapshot(path, backups, version, version === migrations.length)
       for (const step of migrations.slice(version)) {
         applySql(db, step.sql)
+        step.validate?.(db)
         db.exec('PRAGMA user_version = ' + step.version)
       }
       if (verify(db) !== migrations.length) throw new Error('Migration incomplete')
