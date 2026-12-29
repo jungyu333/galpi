@@ -1,11 +1,14 @@
 import { execFile } from 'node:child_process'
 import { access, lstat, readlink, realpath, stat } from 'node:fs/promises'
-import { devNull } from 'node:os'
 import { dirname, resolve } from 'node:path'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { checkGitMetadata } from './metadata'
 import { createGitExecutor } from './index'
 
+vi.mock('node:os', async (original) => ({
+  ...(await original<typeof import('node:os')>()),
+  devNull: '\\\\.\\nul',
+}))
 vi.mock('./metadata', () => ({ checkGitMetadata: vi.fn() }))
 vi.mock('node:child_process', () => ({ execFile: vi.fn() }))
 vi.mock('node:fs/promises', () => ({
@@ -77,7 +80,7 @@ test('ignores Git environment overrides and preserves the selected folder as one
   ])
   expect(options?.env).toMatchObject({
     GIT_CEILING_DIRECTORIES: dirname(root),
-    GIT_CONFIG_GLOBAL: devNull,
+    GIT_CONFIG_GLOBAL: '/dev/null',
     GIT_CONFIG_NOSYSTEM: '1',
   })
   expect(options?.env).not.toHaveProperty('GIT_DIR')
@@ -171,4 +174,16 @@ test('rejects unrepresentable discovery ceilings before invoking Git', async () 
   vi.mocked(checkGitMetadata).mockResolvedValueOnce(resolve('folder' + delimiter + 'other', 'repo'))
   expect(await git.inspect(root)).toEqual({ kind: 'error', code: 'UNSUPPORTED_PATH' })
   expect(invoke).not.toHaveBeenCalled()
+})
+
+test('handles CRLF records without trimming spaces in a worktree path', async () => {
+  const spaced = root + ' '
+  vi.mocked(realpath).mockResolvedValue(spaced)
+  vi.mocked(checkGitMetadata).mockResolvedValue(spaced)
+  invoke.mockImplementationOnce((_file, _args, _opts, callback) => {
+    callback?.(null, 'true\r\n' + spaced + '\r\n', '')
+    return {} as ReturnType<typeof execFile>
+  })
+  expect(await git.inspect(spaced)).toMatchObject({ kind: 'root', path: spaced })
+  expect(realpath).toHaveBeenLastCalledWith(spaced)
 })

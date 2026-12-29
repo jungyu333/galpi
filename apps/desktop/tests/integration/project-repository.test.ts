@@ -2,7 +2,7 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setImmediate } from 'node:timers/promises'
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 import { openDatabase } from '../../src/main/infrastructure/database'
 import { PathError } from '../../src/main/platform/paths'
 import { createProjectRepository } from '../../src/main/modules/projects/repository'
@@ -61,7 +61,9 @@ test('concurrent registrations return a single persistent project', async () => 
   await withStorage(async ({ client }, directory) => {
     const repository = createProjectRepository(client)
     const root = { path: directory, normalizedPath: directory }
+    const create = vi.spyOn(client.project, 'create')
     const results = await Promise.all(Array.from({ length: 8 }, () => repository.register(root)))
+    expect(create).toHaveBeenCalledTimes(1)
     expect(results.filter((result) => result.kind === 'registered')).toHaveLength(1)
     expect(new Set(results.map((result) => result.project.id)).size).toBe(1)
     expect(await repository.list()).toEqual([results[0].project])
@@ -144,5 +146,20 @@ test.each(['same', 'denied'])('checks Unicode aliases before inserting (%s)', as
     if (scenario === 'denied') await expect(second).rejects.toThrow('DENIED')
     else expect(await second).toEqual({ kind: 'duplicate', project: first.project })
     expect(await repository.list()).toEqual([first.project])
+  })
+})
+
+test('recovers the winning ID when another repository inserts after the duplicate check', async () => {
+  await withStorage(async ({ client }, directory) => {
+    const first = createProjectRepository(client)
+    const other = createProjectRepository(client)
+    const root = { path: directory, normalizedPath: directory }
+    const winner = await first.register(root)
+    // Reproduce a stale read deterministically while exercising the real SQLite constraint.
+    vi.spyOn(client.project, 'findMany').mockResolvedValueOnce([])
+    const create = vi.spyOn(client.project, 'create')
+    expect(await other.register(root)).toEqual({ kind: 'duplicate', project: winner.project })
+    expect(create).toHaveBeenCalledOnce()
+    expect(await other.list()).toEqual([winner.project])
   })
 })

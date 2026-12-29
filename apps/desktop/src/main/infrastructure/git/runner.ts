@@ -1,4 +1,3 @@
-import { devNull } from 'node:os'
 import { execFile } from 'node:child_process'
 
 export class GitError extends Error {
@@ -42,7 +41,8 @@ export function createGitRunner() {
               ...(ceiling && {
                 GIT_CEILING_DIRECTORIES: ceiling,
                 GIT_CONFIG_NOSYSTEM: '1',
-                GIT_CONFIG_GLOBAL: devNull,
+                // Git recognizes this sentinel on both platforms, including Git for Windows.
+                GIT_CONFIG_GLOBAL: '/dev/null',
               }),
             },
           },

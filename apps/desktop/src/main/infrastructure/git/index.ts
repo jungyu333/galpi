@@ -26,11 +26,11 @@ export function createGitExecutor() {
             ['-C', selected, 'rev-parse', '--is-inside-work-tree', '--show-toplevel'],
             ceiling,
           )
-          if (output.startsWith('false\n')) throw new GitError('NOT_WORKTREE')
-          if (!output.startsWith('true\n') || !output.endsWith('\n'))
-            throw new GitError('GIT_FAILED')
-          // Preserve whitespace in the path and remove only Git's line terminator.
-          const root = await resolveDirectory(output.slice(5, -1))
+          const header = /^(true|false)(\r?\n)/.exec(output)
+          if (!header || !output.endsWith(header[2])) throw new GitError('GIT_FAILED')
+          if (header[1] === 'false') throw new GitError('NOT_WORKTREE')
+          // Strip only the record terminator, preserving whitespace in the path.
+          const root = await resolveDirectory(output.slice(header[0].length, -header[2].length))
           if (root !== candidate) throw new GitError('NOT_WORKTREE')
           const child = relative(root, selected)
           if (isAbsolute(child) || child === '..' || child.startsWith('..' + sep)) {

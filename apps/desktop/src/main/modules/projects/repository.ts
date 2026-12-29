@@ -7,7 +7,7 @@ const select = { id: true, name: true, path: true, workspaceId: true } as const
 export type Project = Prisma.ProjectGetPayload<{ select: typeof select }>
 
 export function createProjectRepository(client: PrismaClient, resolveRoot = resolveDirectory) {
-  return {
+  const storage = {
     list(): Promise<Project[]> {
       return client.project.findMany({
         where: { deletedAt: null },
@@ -74,6 +74,25 @@ export function createProjectRepository(client: PrismaClient, resolveRoot = reso
         })
         if (!existing) throw error
         return { kind: 'duplicate', project: existing } as const
+      }
+    },
+  }
+
+  // Concurrent requests for the same active root share a single SQLite write.
+  // The unique index still protects requests from independent connections.
+  const pending = new Map<string, ReturnType<typeof storage.register>>()
+  return {
+    list: storage.list,
+    async register(root: { path: string; normalizedPath: string }) {
+      const key = root.normalizedPath
+      const existing = pending.get(key)
+      if (existing) return { kind: 'duplicate', project: (await existing).project } as const
+      const operation = storage.register(root)
+      pending.set(key, operation)
+      try {
+        return await operation
+      } finally {
+        pending.delete(key)
       }
     },
   }
