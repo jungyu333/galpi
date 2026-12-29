@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { afterEach, expect, test, vi } from 'vitest'
 import type { Note, NoteApi } from '../../../../shared/notes'
 import type { LaunchSettings } from '../../../../shared/launcher'
+import type { ShortcutApi, ShortcutSettings } from '../../../../shared/shortcuts'
 import { Projects } from './Projects'
 
 const projects = ['a', 'b'].map((id) => ({
@@ -31,6 +32,14 @@ const history = {
 }
 const notesResult = (notes: Note[]) => ({ kind: 'notes' as const, notes })
 const button = (name: string) => screen.getByRole('button', { name })
+const shortcutSettings: ShortcutSettings = {
+  quickPopup: null,
+  note: 'Control+Alt+J',
+  mode: 'disabled',
+  platform: 'win32',
+  active: [],
+  conflicts: [],
+}
 function setup(
   initial: Note[] = [],
   initialProjects = projects,
@@ -77,7 +86,14 @@ function setup(
     launchProject: vi.fn().mockResolvedValue({ ok: false, error: 'unconfigured' }),
   }
   if (firstSettings) launcher.launchSettings.mockReturnValueOnce(firstSettings)
+  const shortcuts = {
+    read: vi
+      .fn<ShortcutApi['read']>()
+      .mockResolvedValue({ kind: 'ok', settings: shortcutSettings }),
+    save: vi.fn<ShortcutApi['save']>(),
+  }
   vi.stubGlobal('galpi', {
+    shortcuts,
     notes,
     status,
     projects: projectApi,
@@ -90,6 +106,7 @@ function setup(
   )
   const component = render(view('a'))
   return {
+    shortcuts,
     notes,
     status,
     listeners,
@@ -313,6 +330,175 @@ function setupDialog() {
     this.open = false
   }
 }
+
+test('saves and clears shortcuts separately without registering them in development', async () => {
+  setupDialog()
+  const { shortcuts } = setup()
+  fireEvent.click(button('환경 설정'))
+  const field = await screen.findByRole<HTMLSelectElement>('combobox', {
+    name: '빠른 팝업 단축키 보조 키',
+  })
+  expect(screen.getByText(/개발·테스트 환경/)).toBeTruthy()
+  expect(field.querySelector('option[value="Command+Alt"]')).toBeNull()
+  const settings = { ...shortcutSettings, quickPopup: 'Control+Alt+K' }
+  shortcuts.save.mockResolvedValueOnce({ kind: 'ok', settings })
+  fireEvent.change(field, { target: { value: 'Control+Alt' } })
+  const key = screen.getByRole<HTMLSelectElement>('combobox', {
+    name: '빠른 팝업 단축키 문자 또는 숫자',
+  })
+  fireEvent.change(key, { target: { value: 'K' } })
+  expect(shortcuts.save).not.toHaveBeenCalled()
+  fireEvent.click(button('빠른 팝업 단축키 저장'))
+  await screen.findByText('빠른 팝업 단축키를 저장했습니다.')
+  expect(shortcuts.save).toHaveBeenCalledWith('quickPopup', 'Control+Alt+K')
+  const noteField = screen.getByRole<HTMLSelectElement>('combobox', {
+    name: '갈피 꽂기 단축키 보조 키',
+  })
+  expect(noteField.value).toBe('Control+Alt')
+  shortcuts.save.mockResolvedValueOnce({ kind: 'ok', settings: { ...settings, note: null } })
+  fireEvent.change(noteField, { target: { value: '' } })
+  fireEvent.click(button('갈피 꽂기 단축키 저장'))
+  await screen.findByText('갈피 꽂기 단축키를 해제했습니다.')
+  expect(shortcuts.save).toHaveBeenLastCalledWith('note', null)
+})
+
+test('reports conflicts and restores the saved shortcut while keeping the settings open', async () => {
+  setupDialog()
+  const { shortcuts } = setup()
+  shortcuts.read.mockResolvedValueOnce({
+    kind: 'ok',
+    settings: { ...shortcutSettings, mode: 'production', platform: 'darwin' },
+  })
+  shortcuts.save.mockResolvedValueOnce({ kind: 'error', code: 'UNAVAILABLE' })
+  fireEvent.click(button('환경 설정'))
+  const field = await screen.findByRole<HTMLSelectElement>('combobox', {
+    name: '갈피 꽂기 단축키 보조 키',
+  })
+  expect(screen.getByText(/기능 준비 중/)).toBeTruthy()
+  fireEvent.change(field, { target: { value: 'Command+Alt' } })
+  fireEvent.click(button('갈피 꽂기 단축키 저장'))
+  expect((await screen.findByRole('alert')).textContent).toContain('다른 앱')
+  expect(field.value).toBe('Control+Alt')
+  expect(screen.getByRole('dialog')).toBeTruthy()
+})
+
+test('requires a complete key combination and keeps the other draft when a duplicate is rejected', async () => {
+  setupDialog()
+  const { shortcuts } = setup()
+  shortcuts.save.mockResolvedValueOnce({ kind: 'error', code: 'DUPLICATE' })
+  fireEvent.click(button('환경 설정'))
+  const modifier = await screen.findByRole('combobox', { name: '빠른 팝업 단축키 보조 키' })
+  const key = screen.getByRole('combobox', { name: '빠른 팝업 단축키 문자 또는 숫자' })
+  const save = button('빠른 팝업 단축키 저장')
+  fireEvent.change(modifier, { target: { value: 'Control+Alt' } })
+  fireEvent.click(save)
+  expect(shortcuts.save).not.toHaveBeenCalled()
+  const other = screen.getByRole<HTMLSelectElement>('combobox', {
+    name: '갈피 꽂기 단축키 문자 또는 숫자',
+  })
+  fireEvent.change(other, { target: { value: '7' } })
+  fireEvent.change(key, { target: { value: 'J' } })
+  fireEvent.click(save)
+  expect((await screen.findByRole('alert')).textContent).toContain('다른 동작')
+  expect(other.value).toBe('7')
+  expect(shortcuts.save).toHaveBeenCalledExactlyOnceWith('quickPopup', 'Control+Alt+J')
+})
+
+test.each(['ok', 'error'] as const)(
+  'waits for a shortcut save to finish before closing on %s',
+  async (kind) => {
+    setupDialog()
+    const { shortcuts } = setup()
+    let finish!: () => void
+    shortcuts.save.mockReturnValueOnce(
+      new Promise((resolve) => {
+        finish = () =>
+          resolve(
+            kind === 'ok'
+              ? { kind, settings: { ...shortcutSettings, note: 'Control+Shift+J' } }
+              : { kind, code: 'UNAVAILABLE' },
+          )
+      }),
+    )
+    fireEvent.click(button('환경 설정'))
+    const field = await screen.findByRole('combobox', { name: '갈피 꽂기 단축키 보조 키' })
+    fireEvent.change(field, { target: { value: 'Control+Shift' } })
+    fireEvent.click(button('갈피 꽂기 단축키 저장'))
+    const dialog = screen.getByRole('dialog')
+    fireEvent(dialog, new Event('cancel', { cancelable: true }))
+    expect(screen.getByRole('dialog')).toBe(dialog)
+    fireEvent.click(button('닫기'))
+    expect(screen.getByRole('dialog')).toBe(dialog)
+    await act(async () => finish())
+    if (kind === 'error') expect(screen.getByRole('alert').textContent).toContain('다른 앱')
+    else expect(screen.getByText('갈피 꽂기 단축키를 저장했습니다.')).toBeTruthy()
+    if (kind === 'error') fireEvent(dialog, new Event('cancel', { cancelable: true }))
+    else fireEvent.click(button('닫기'))
+    expect(screen.queryByRole('dialog')).toBeNull()
+  },
+)
+
+test('rechecks shortcut settings after a lost save response without repeating the write', async () => {
+  setupDialog()
+  const { shortcuts } = setup()
+  shortcuts.save.mockRejectedValueOnce(new Error('Lost response'))
+  fireEvent.click(button('환경 설정'))
+  const initialFocus = document.activeElement
+  const field = await screen.findByRole('combobox', { name: '갈피 꽂기 단축키 보조 키' })
+  expect(document.activeElement).toBe(initialFocus)
+  fireEvent.change(screen.getByRole('combobox', { name: '빠른 팝업 단축키 보조 키' }), {
+    target: { value: 'Control+Alt' },
+  })
+  fireEvent.change(screen.getByRole('combobox', { name: '빠른 팝업 단축키 문자 또는 숫자' }), {
+    target: { value: '7' },
+  })
+  fireEvent.change(field, { target: { value: 'Control+Shift' } })
+  fireEvent.click(button('갈피 꽂기 단축키 저장'))
+  expect((await screen.findByRole('alert')).textContent).toContain('저장 결과')
+  expect(document.activeElement).toBe(button('단축키 다시 확인'))
+  shortcuts.read.mockResolvedValueOnce({
+    kind: 'ok',
+    settings: { ...shortcutSettings, note: 'Control+Shift+J' },
+  })
+  fireEvent.click(button('단축키 다시 확인'))
+  const restored = await screen.findByRole<HTMLSelectElement>('combobox', {
+    name: '갈피 꽂기 단축키 보조 키',
+  })
+  expect(restored.value).toBe('Control+Shift')
+  expect(document.activeElement).toBe(restored)
+  expect(
+    screen.getByRole<HTMLSelectElement>('combobox', {
+      name: '빠른 팝업 단축키 문자 또는 숫자',
+    }).value,
+  ).toBe('7')
+  expect(shortcuts.save).toHaveBeenCalledTimes(1)
+})
+
+test('offers a retry while the previous shortcut is being released on read and save', async () => {
+  setupDialog()
+  const { shortcuts } = setup()
+  const pending = { kind: 'error', code: 'CLEANUP_PENDING' } as const
+  shortcuts.read.mockResolvedValueOnce(pending)
+  fireEvent.click(button('환경 설정'))
+  const initialFocus = document.activeElement
+  expect((await screen.findByRole('alert')).textContent).toContain('단축키 해제')
+  expect(document.activeElement).toBe(initialFocus)
+  fireEvent.click(button('단축키 다시 확인'))
+  const modifier = await screen.findByRole('combobox', { name: '빠른 팝업 단축키 보조 키' })
+  expect(document.activeElement).toBe(modifier)
+  fireEvent.change(modifier, { target: { value: 'Control+Shift' } })
+  fireEvent.change(screen.getByRole('combobox', { name: '빠른 팝업 단축키 문자 또는 숫자' }), {
+    target: { value: 'K' },
+  })
+  shortcuts.save.mockResolvedValueOnce(pending)
+  fireEvent.click(button('빠른 팝업 단축키 저장'))
+  expect((await screen.findByRole('alert')).textContent).toContain('단축키 해제')
+  expect(document.activeElement).toBe(button('단축키 다시 확인'))
+  fireEvent.click(button('단축키 다시 확인'))
+  const restored = await screen.findByRole('combobox', { name: '빠른 팝업 단축키 보조 키' })
+  expect(document.activeElement).toBe(restored)
+  expect(shortcuts.save).toHaveBeenCalledTimes(1)
+})
 
 test('recovers from an unconfigured editor without launching again or losing the current draft', async () => {
   setupDialog()

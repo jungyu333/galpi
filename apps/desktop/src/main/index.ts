@@ -19,6 +19,9 @@ import { statusChannels } from '../shared/channels'
 import { createStatusService } from './modules/status/service'
 import { installProjects } from './electron/projects'
 import { createWindowManager } from './electron/window'
+import { createShortcutRepository } from './modules/shortcuts/repository'
+import { createShortcutService } from './modules/shortcuts/service'
+import { installShortcuts, shortcutRegistry } from './electron/shortcuts'
 import devIcon from './electron/dev-icon.png?asset'
 import blackTrayIcon from './electron/tray-black.png?asset'
 import whiteTrayIcon from './electron/tray-white.png?asset'
@@ -147,6 +150,7 @@ async function start(): Promise<void> {
   const storage = openDatabase(environment.directory)
   const git = createGitExecutor()
   let drainLauncher: () => Promise<void> = () => Promise.resolve()
+  let drainShortcuts: () => Promise<void> = () => Promise.resolve()
   let shuttingDown = false
   let closed = false
   app.on('before-quit', (event) => {
@@ -156,10 +160,11 @@ async function start(): Promise<void> {
     shuttingDown = true
     windows.dispose()
     git.close()
+    const shortcutsClosed = drainShortcuts()
     void storage
       .then(
         async (database) => {
-          await drainLauncher()
+          await Promise.all([drainLauncher(), shortcutsClosed])
           await database.close()
         },
         () => undefined,
@@ -198,6 +203,16 @@ async function start(): Promise<void> {
   if (shuttingDown) return
   const window = createMainWindow(environment.name)
   windows.attach(window, environment.name, blackTrayIcon, whiteTrayIcon)
+  const platform = process.platform
+  if (platform === 'darwin' || platform === 'win32') {
+    const shortcuts = createShortcutService(createShortcutRepository(database.client, platform), {
+      mode: mode === 'production' ? 'production' : 'disabled',
+      platform,
+      registry: shortcutRegistry,
+    })
+    drainShortcuts = shortcuts.close
+    app.once('before-quit', installShortcuts(window, rendererUrl, platform, shortcuts))
+  }
   // Test builds must never start a real editor or terminal.
   const launcher = createLauncher(
     createLaunchRepository(database.client),

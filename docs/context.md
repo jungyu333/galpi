@@ -37,7 +37,7 @@
 
 ## 기술 선택과 재검토 기준
 
-Electron, React, TypeScript로 시작한다. 메인 창에 목록, 대시보드와 실행 도구 설정이 있다. 닫은 창은 트레이에서 다시 열 수 있다. 프로젝트 요청은 `apps/desktop/src/renderer/src/shared/api/api.ts`를 거쳐 Main이 검증한다. SQLite 마이그레이션은 순서가 있는 SQL 파일로 관리한다. [ADR 0001](adr/0001-foundation.md)에 선택 근거를 기록했다.
+Electron, React, TypeScript로 시작한다. 메인 창에 목록, 대시보드와 실행 도구·단축키 설정이 있다. 닫은 창은 트레이에서 다시 열 수 있다. 프로젝트 요청은 `apps/desktop/src/renderer/src/shared/api/api.ts`를 거쳐 Main이 검증한다. SQLite 마이그레이션은 순서가 있는 SQL 파일로 관리한다. [ADR 0001](adr/0001-foundation.md)에 선택 근거를 기록했다.
 
 첫 빌드부터 메모리를 측정하고 빠른 팝업은 구현한 첫 빌드부터 표시 시간을 기록한다. 계산 병목이 확인되면 해당 작업부터 Rust로 옮길지 검토한다. 최적화 후에도 상주 메모리가 부담스러우면 Tauri 전환을 검토한다. 전환을 위한 별도 추상화는 미리 만들지 않는다.
 

@@ -129,6 +129,15 @@ test('keeps notes with their worktree across a branch change and hidden Electron
       await page.getByRole('option').filter({ hasText: '서점' }).click()
       await editor.click()
       await page.getByText(/도구를 열지 못했습니다/).waitFor()
+      const savedShortcuts = await page.evaluate(async () => {
+        const shortcuts = window.galpi.shortcuts
+        await shortcuts.save('quickPopup', null)
+        return shortcuts.save('note', 'Control+Alt+N')
+      })
+      expect(savedShortcuts).toMatchObject({
+        kind: 'ok',
+        settings: { quickPopup: null, note: 'Control+Alt+N', mode: 'disabled', active: [] },
+      })
       await hidden(first)
       data = await first.evaluate(({ app }) => app.getPath('userData'))
     } finally {
@@ -164,6 +173,17 @@ test('keeps notes with their worktree across a branch change and hidden Electron
       })
       expect(persisted.settings).toMatchObject({ editor: 'pycharm', terminal: 'terminal' })
       expect(persisted.times).toEqual([null, expect.any(Number)])
+      expect(await page.evaluate(() => window.galpi.shortcuts.read())).toEqual({
+        kind: 'ok',
+        settings: {
+          quickPopup: null,
+          note: 'Control+Alt+N',
+          mode: 'disabled',
+          platform: process.platform,
+          active: [],
+          conflicts: [],
+        },
+      })
       await page.getByRole('option').filter({ hasText: '서점' }).click()
       await page.getByText('주문 검증', { exact: true }).waitFor()
       await page.getByRole('button', { name: /고정 해제/ }).waitFor()
