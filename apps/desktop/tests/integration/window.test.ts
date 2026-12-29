@@ -8,15 +8,60 @@ import { _electron as electron, type ElectronApplication } from 'playwright'
 import { expect, test } from 'vitest'
 import type {} from '../../src/renderer/src/shared/api/api'
 
+function launchHidden(root: string) {
+  return electron.launch({
+    args: [resolve('out/test/main/index.js')],
+    env: { ...process.env, GALPI_SHOW_TEST_WINDOW: '0', TMPDIR: root, TEMP: root, TMP: root },
+    timeout: 15000,
+  })
+}
+
+test('keeps the hidden main window on close and activation until explicit quit', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'galpi integration-'))
+  let desktop: ElectronApplication | undefined
+  try {
+    desktop = await launchHidden(root)
+    const page = await desktop.firstWindow({ timeout: 10000 })
+    await page.getByRole('heading', { name: '갈피' }).waitFor({ timeout: 5000 })
+    const initial = await desktop.evaluate(({ BrowserWindow }) => {
+      const window = BrowserWindow.getAllWindows()[0]
+      return { id: window.id, visible: window.isVisible() }
+    })
+    expect(initial.visible).toBe(false)
+    for (const action of ['close', 'activate', 'second-instance']) {
+      const state = await desktop.evaluate(async ({ app, BrowserWindow }, action) => {
+        if (action === 'close') {
+          const window = BrowserWindow.getAllWindows()[0]
+          const closed = new Promise<boolean>((resolve) => {
+            window.once('close', (event) => resolve(event.defaultPrevented))
+          })
+          window.close()
+          if (!(await closed)) return []
+        }
+        if (action === 'activate') app.emit('activate', {}, false)
+        if (action === 'second-instance') app.emit('second-instance', {}, [], '', {})
+        return BrowserWindow.getAllWindows().map((window) => ({
+          id: window.id,
+          visible: window.isVisible(),
+        }))
+      }, action)
+      expect(state, action).toEqual([initial])
+      expect(desktop.windows()).toEqual([page])
+    }
+    const exited = once(desktop.process(), 'exit')
+    await desktop.close()
+    expect(await exited).toEqual([0, null])
+  } finally {
+    await desktop?.close()
+    await rm(root, { recursive: true, force: true, maxRetries: 3 })
+  }
+}, 60000)
+
 test('isolates concurrent windows and exposes no system bridge', async () => {
   const root = await mkdtemp(join(tmpdir(), 'galpi integration-'))
   const running: ElectronApplication[] = []
   async function launch() {
-    const desktop = await electron.launch({
-      args: [resolve('out/test/main/index.js')],
-      env: { ...process.env, GALPI_SHOW_TEST_WINDOW: '0', TMPDIR: root, TEMP: root, TMP: root },
-      timeout: 15000,
-    })
+    const desktop = await launchHidden(root)
     running.push(desktop)
     const page = await desktop.firstWindow({ timeout: 10000 })
     await page.getByRole('heading', { name: '갈피' }).waitFor({ timeout: 5000 })
