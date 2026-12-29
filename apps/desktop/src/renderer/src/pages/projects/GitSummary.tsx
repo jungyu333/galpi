@@ -32,12 +32,14 @@ export function GitSummary({
   snapshot,
   refresh,
   back,
+  actions,
   children,
 }: {
   project: Project
   snapshot?: StatusSnapshot
   refresh: () => void
   back: () => void
+  actions?: ReactNode
   children?: ReactNode
 }) {
   const status = snapshot?.status
@@ -47,7 +49,10 @@ export function GitSummary({
       <Button variant="secondary" className="back" onClick={back}>
         목록으로
       </Button>
-      <h2 tabIndex={-1}>{project.name}</h2>
+      <div className="detail-title">
+        <h2 tabIndex={-1}>{project.name}</h2>
+        {actions}
+      </div>
       <p className="mono path">{project.path}</p>
       <section aria-labelledby="git-title">
         <div className="flex items-center justify-between gap-2 flex-wrap">

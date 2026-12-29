@@ -119,6 +119,20 @@ test('registers, searches and refreshes worktrees through the hidden desktop UI'
       await button('새로고침').press('Enter')
       await page.getByText('수동 갱신 후 커밋', { exact: true }).waitFor()
       expect(await button('새로고침').evaluate((el) => el === document.activeElement)).toBe(true)
+      // A history response can arrive before the concurrent status process releases its cwd.
+      await page.waitForFunction(async (name) => {
+        const result = await window.galpi.projects.list()
+        if (result.kind !== 'list') return false
+        const project = result.projects.find((row) => row.name === name)
+        if (!project) return false
+        const state = await window.galpi.status.get(project.id)
+        return (
+          state.kind === 'snapshot' &&
+          !state.snapshot.refreshing &&
+          !state.snapshot.history?.refreshing &&
+          state.snapshot.status?.lastCommit?.title === '수동 갱신 후 커밋'
+        )
+      }, second)
       const moved = join(root, 'moved')
       await rename(other, moved)
       await button('새로고침').click()

@@ -36,6 +36,7 @@ test('persists a root in the default workspace across reopen and returns the ori
       name: '한글 # 100%',
       path: root.path,
       workspaceId: workspace.id,
+      lastOpenedAt: null,
     })
     const stored = await client.project.findFirstOrThrow()
     expect(stored).toMatchObject({ ...root, lastOpenedAt: null, deletedAt: null, isPinned: false })

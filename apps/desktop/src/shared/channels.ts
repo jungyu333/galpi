@@ -1,3 +1,9 @@
+export const launchChannels = {
+  launchSettings: 'launcher:settings',
+  saveTool: 'launcher:save',
+  launchProject: 'launcher:open',
+} as const
+
 export const channels = {
   register: 'projects:register',
   confirm: 'projects:confirm',

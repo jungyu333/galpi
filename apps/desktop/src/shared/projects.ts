@@ -12,6 +12,7 @@ const project = z.strictObject({
   workspaceId: z.uuid(),
   name: z.string(),
   path: z.string(),
+  lastOpenedAt: z.number().int().nullable(),
 })
 export type Project = z.infer<typeof project>
 

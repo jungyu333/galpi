@@ -10,7 +10,7 @@ vi.mock('electron', () => ({ dialog: { showOpenDialog } }))
 
 const url = 'file:///app/index.html'
 const id = '01952809-4267-7000-8000-000000000001'
-const project = { id, name: 'example', path: '/example', workspaceId: id }
+const project = { id, name: 'example', path: '/example', workspaceId: id, lastOpenedAt: null }
 const invalid = { kind: 'error', code: 'INVALID_REQUEST' }
 const cancelled = { kind: 'cancelled' }
 

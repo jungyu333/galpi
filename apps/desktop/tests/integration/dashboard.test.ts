@@ -10,7 +10,7 @@ test('keeps notes with their worktree across a branch change and hidden Electron
   const root = await realpath(await mkdtemp(join(tmpdir(), 'galpi-m2-')))
   const main = resolve('out/test/main/index.js')
   const original = join(root, '서점')
-  const linked = join(root, '주문')
+  const linked = join(root, '주문 # & ;')
   const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^GIT_/i.test(key)))
   const git = (...args: string[]) =>
     execFileSync('git', args, {
@@ -20,7 +20,14 @@ test('keeps notes with their worktree across a branch change and hidden Electron
   async function launch(entry: string) {
     return electron.launch({
       args: [entry],
-      env: { ...env, TMPDIR: root, TEMP: root, TMP: root, GALPI_SHOW_TEST_WINDOW: '0' },
+      env: {
+        ...env,
+        TMPDIR: root,
+        TEMP: root,
+        TMP: root,
+        GALPI_SHOW_TEST_WINDOW: '0',
+        GALPI_TEST_EXPECTED_ROOT: linked,
+      },
       timeout: 15000,
     })
   }
@@ -69,7 +76,7 @@ test('keeps notes with their worktree across a branch change and hidden Electron
         }, path)
         await page.getByRole('button', { name: '프로젝트 추가' }).click()
         await page
-          .getByRole('heading', { level: 2, name: path === original ? '서점' : '주문' })
+          .getByRole('heading', { level: 2, name: path === original ? '서점' : '주문 # & ;' })
           .waitFor()
       }
       const input = page.getByRole('textbox', { name: '갈피 내용' })
@@ -95,12 +102,33 @@ test('keeps notes with their worktree across a branch change and hidden Electron
         const list = await window.galpi.projects.list()
         if (list.kind !== 'list') throw Error('Missing projects')
         const a = list.projects.find((p) => p.name === '서점')!
-        const b = list.projects.find((p) => p.name === '주문')!
+        const b = list.projects.find((p) => p.name === '주문 # & ;')!
         const notes = await window.galpi.notes.list(a.id)
         if (notes.kind !== 'notes') throw Error('Missing notes')
         return window.galpi.notes.update(b.id, notes.notes[0].id, 'wrong worktree')
       })
       expect(result.kind).toBe('error')
+      const editor = page.getByRole('button', { name: '에디터 열기' })
+      await editor.click()
+      await page.getByRole('button', { name: '도구 설정으로 이동' }).click()
+      const settings = page.getByRole('dialog', { name: '환경 설정' })
+      await settings.getByRole('combobox', { name: '기본 에디터' }).selectOption('pycharm')
+      await page.waitForFunction(
+        async () => (await window.galpi.launcher.launchSettings(false)).editor === 'pycharm',
+      )
+      await settings.getByRole('combobox', { name: '기본 터미널' }).selectOption('terminal')
+      await page.waitForFunction(
+        async () => (await window.galpi.launcher.launchSettings(false)).terminal === 'terminal',
+      )
+      await settings.getByRole('button', { name: '닫기' }).click()
+      await page.waitForFunction(() => document.activeElement?.textContent === '에디터 열기')
+      await editor.press('Enter')
+      await page.getByText('에디터에 열기 요청을 보냈습니다.').waitFor()
+      await page.getByRole('button', { name: '터미널 열기' }).click()
+      await page.getByText('터미널에 열기 요청을 보냈습니다.').waitFor()
+      await page.getByRole('option').filter({ hasText: '서점' }).click()
+      await editor.click()
+      await page.getByText(/도구를 열지 못했습니다/).waitFor()
       await hidden(first)
       data = await first.evaluate(({ app }) => app.getPath('userData'))
     } finally {
@@ -126,6 +154,16 @@ test('keeps notes with their worktree across a branch change and hidden Electron
     const second = await launch(entry)
     try {
       const page = await dashboard(second)
+      const persisted = await page.evaluate(async () => {
+        const projects = await window.galpi.projects.list()
+        if (projects.kind !== 'list') throw Error('Missing projects')
+        return {
+          settings: await window.galpi.launcher.launchSettings(true),
+          times: projects.projects.map((p) => p.lastOpenedAt),
+        }
+      })
+      expect(persisted.settings).toMatchObject({ editor: 'pycharm', terminal: 'terminal' })
+      expect(persisted.times).toEqual([null, expect.any(Number)])
       await page.getByRole('option').filter({ hasText: '서점' }).click()
       await page.getByText('주문 검증', { exact: true }).waitFor()
       await page.getByRole('button', { name: /고정 해제/ }).waitFor()

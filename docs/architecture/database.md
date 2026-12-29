@@ -1,6 +1,6 @@
 # 로컬 데이터 설계
 
-2026-12-26. 논리 모델은 7개 테이블로 구성한다. [요구사항](../requirements.md)의 FR-07~08, FR-14~19, FR-32~33, FR-64~65, NFR-08과 연결된다. FR-14는 마이그레이션 0002에서 최초 실행 데이터를 만든다. 0003에서 `Project`, 0004에서 `Note`를 추가해 현재 다섯 테이블을 사용한다. 설정의 실행 도구 참조는 `LaunchTool` 도입 시 추가한다. 나머지 모델은 설계 단계다.
+2026-12-26. 논리 모델은 7개 테이블로 구성한다. [요구사항](../requirements.md)의 FR-07~08, FR-14~19, FR-32~33, FR-64~65, NFR-08과 연결된다. FR-14는 마이그레이션 0002에서 최초 실행 데이터를 만든다. 0003에서 `Project`, 0004에서 `Note`, 0005에서 `LaunchTool`을 추가해 현재 여섯 테이블을 사용한다. `ProjectSettings`는 후속 P1 범위다.
 
 ## 1단계 ERD
 
@@ -82,6 +82,7 @@ erDiagram
     LaunchTool {
         string id PK
         string profileId FK
+        string key
         string type
         string name
         string executable
@@ -103,6 +104,8 @@ erDiagram
 | ProfileSettings | 프로필별 기본 실행 도구, 단축키, 자동 실행, 갱신 주기, 탐색 깊이를 관리한다 |
 | ProjectSettings | 프로젝트별 에디터와 터미널 재정의를 관리한다 |
 | LaunchTool | 프로필별 실행 도구의 종류, 실행 파일과 인자를 관리한다 |
+
+0005는 ProfileSettings에 기본 에디터와 터미널 참조를 추가한다. 같은 프로필과 올바른 도구 유형을 트리거로 검사하고 도구가 삭제되면 참조를 비운다. 실행 시 저장된 도구 키를 현재 탐색 결과와 대조한다. DB에 기록된 실행 파일과 인자는 명령으로 재사용하지 않는다. 외부 요청을 보낸 뒤 별도 트랜잭션에서 lastOpenedAt을 더 최근 시각으로만 갱신한다.
 
 별도 ProjectActivity 이력 테이블은 보류한다. 기본 모델은 PascalCase, 필드는 camelCase를 쓴다. 기본키는 UUID v7을 SQLite TEXT로 저장한다. createdAt과 updatedAt은 별도로 UTC로 저장하고 화면에서 현지 시각으로 변환한다.
 

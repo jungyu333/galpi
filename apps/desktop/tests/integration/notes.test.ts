@@ -8,6 +8,7 @@ import profileSql from '../../prisma/migrations/0001_profile/migration.sql?raw'
 import firstLaunchSql from '../../prisma/migrations/0002_first_launch/migration.sql?raw'
 import projectSql from '../../prisma/migrations/0003_project/migration.sql?raw'
 import noteSql from '../../prisma/migrations/0004_note/migration.sql?raw'
+import launchToolSql from '../../prisma/migrations/0005_launch_tool/migration.sql?raw'
 import { openDatabase } from '../../src/main/infrastructure/database'
 import { migrate } from '../../src/main/infrastructure/database/migrate'
 import { createNoteRepository } from '../../src/main/modules/notes/repository'
@@ -202,7 +203,8 @@ test('keeps linked worktree notes separate across branch changes, database reope
     { version: 2, sql: firstLaunchSql },
     { version: 3, sql: projectSql },
     { version: 4, sql: noteSql },
-    { version: 5, sql: 'CREATE TABLE FutureFeature (id TEXT PRIMARY KEY)' },
+    { version: 5, sql: launchToolSql },
+    { version: 6, sql: 'CREATE TABLE FutureFeature (id TEXT PRIMARY KEY)' },
   ])
   const backups = join(directory, 'database', 'backups')
   const files = await readdir(backups)
