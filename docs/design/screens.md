@@ -2,7 +2,11 @@
 
 현재 MVP 화면과 2단계 이후 AI 확장 화면을 구분한다. 시각 규칙은 [디자인 시스템](design-system.md), 공통 요소는 [컴포넌트](components.md), 조작 기준은 [상호작용](interactions.md)을 따른다. 기능 범위의 원본은 [요구사항](../requirements.md)이다.
 
-M1-3 등록·검색·선택·Git 상태 요약 화면이 구현됐고 숨김 Electron 실제 UI 시나리오가 통과했다. 실제 Windows·macOS의 IME와 보조 기술 확인은 남아 있다.
+M2 대시보드에서 작업 트리별로 갈피를 남기고 최근 커밋을 볼 수 있다. 숨김 Electron에서 등록·검색·선택과 재기동 후 갈피 보존을 확인했다. 실제 Windows·macOS의 IME와 보조 기술 확인은 남아 있다.
+
+## M2 구현 화면
+
+임시 저장소와 예시 경로를 사용한 [Dark 화면](assets/m2/dashboard-dark.png)과 [Light 화면](assets/m2/dashboard-light.png)이다. 갈피 꽂기를 누르면 선택한 프로젝트에 한 줄을 입력할 수 있다. Enter로 저장하고 Esc로 취소한다. 프로젝트를 바꿨다가 돌아오면 같은 창에서 초안을 이어 쓸 수 있다. 저장한 갈피만 앱을 다시 실행해도 남는다.
 
 ## 화면 흐름
 

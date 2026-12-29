@@ -3,7 +3,7 @@ import { withDriveChecks } from '../../platform/drives'
 import { PathError, resolveDirectory } from '../../platform/paths'
 import { checkGitMetadata, optionalPath, readStatusMetadata } from './metadata'
 import { createGitRunner, GitError } from './runner'
-import { parseCommit, parseStatus } from './status'
+import { parseCommit, parseHistory, parseStatus } from './status'
 import type { GitStatus } from '../../../shared/status'
 
 export function createGitExecutor() {
@@ -53,22 +53,52 @@ export function createGitExecutor() {
     },
   }
 
+  async function prepareRead(path: string) {
+    const worktree = await executor.inspect(path)
+    if (worktree.kind === 'error') {
+      if (worktree.code === 'TIMEOUT' || worktree.code === 'GIT_UNAVAILABLE') {
+        throw new GitError(worktree.code)
+      }
+      throw new PathError(worktree.code)
+    }
+    if (worktree.path !== path || worktree.needsConfirmation) throw new PathError('NOT_WORKTREE')
+    const { operation, head } = await readStatusMetadata(path)
+    const run = (...args: string[]) =>
+      runner.run(
+        ['--no-lazy-fetch', '-C', path, '-c', 'core.fsmonitor=false', ...args],
+        dirname(path),
+      )
+    return { run, operation, head }
+  }
+
+  const logOptions = [
+    '--encoding=UTF-8',
+    '--no-use-mailmap',
+    '--no-show-signature',
+    '--no-notes',
+    '--no-decorate',
+    '-z',
+  ]
+
+  async function readHistory(path: string) {
+    return withDriveChecks(async () => {
+      const { run, head } = await prepareRead(path)
+      // An unborn branch has no revision. A detached HEAD must resolve to a commit.
+      const revision = await run('rev-list', '--max-count=1', '--ignore-missing', 'HEAD', '--')
+      if (!revision && head.startsWith('ref:')) return []
+      const oid = revision.match(/^([a-f0-9]{40}|[a-f0-9]{64})\r?\n$/)?.[1]
+      if (!oid) throw new GitError('GIT_FAILED')
+      const commits = parseHistory(
+        await run('log', '-20', ...logOptions, '--format=%H%x00%ct%x00%s', oid, '--'),
+      )
+      if (commits[0]?.oid !== oid) throw new GitError('GIT_FAILED')
+      return commits
+    })
+  }
+
   async function readStatus(path: string): Promise<GitStatus> {
     return withDriveChecks(async () => {
-      const worktree = await executor.inspect(path)
-      if (worktree.kind === 'error') {
-        if (worktree.code === 'TIMEOUT' || worktree.code === 'GIT_UNAVAILABLE') {
-          throw new GitError(worktree.code)
-        }
-        throw new PathError(worktree.code)
-      }
-      if (worktree.path !== path || worktree.needsConfirmation) throw new PathError('NOT_WORKTREE')
-      const { operation, head } = await readStatusMetadata(path)
-      const run = (...args: string[]) =>
-        runner.run(
-          ['--no-lazy-fetch', '-C', path, '-c', 'core.fsmonitor=false', ...args],
-          dirname(path),
-        )
+      const { run, operation, head } = await prepareRead(path)
       // A clean or process filter can execute arbitrary commands during status.
       const keys = await run('config', '--no-includes', '--name-only', '--list', '-z')
       for (const key of new Set(keys.split('\0'))) {
@@ -98,25 +128,14 @@ export function createGitExecutor() {
       )
       const { oid, ...status } = parseStatus(output, head)
       const lastCommit = oid
-        ? parseCommit(
-            await run(
-              'log',
-              '-1',
-              '--encoding=UTF-8',
-              '--no-use-mailmap',
-              '--no-show-signature',
-              '--no-notes',
-              '--no-decorate',
-              '--format=%ct%x00%s',
-              '-z',
-              oid,
-              '--',
-            ),
-          )
+        ? {
+            ...parseCommit(await run('log', '-1', ...logOptions, '--format=%ct%x00%s', oid, '--')),
+            oid,
+          }
         : null
       return { ...status, operation, lastCommit }
     })
   }
 
-  return { ...executor, readStatus }
+  return { ...executor, readStatus, readHistory }
 }

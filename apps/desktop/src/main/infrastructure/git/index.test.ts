@@ -207,3 +207,31 @@ test('disables mailmap lookup for commit subjects, even when a local mailmap is 
   expect((await git.readStatus(root)).lastCommit?.title).toBe('title')
   expect(invoke.mock.calls.at(-1)?.[1]).toContain('--no-use-mailmap')
 })
+
+test('queries history with the same local-only Git safeguards as status', async () => {
+  const oid = 'a'.repeat(40)
+  const replies = ['true\n' + root + '\n', oid + '\n', oid + '\0' + '123\0title\0']
+  invoke.mockImplementation((_file, _args, _options, callback) => {
+    callback?.(null, replies.shift()!, '')
+    return {} as ReturnType<typeof execFile>
+  })
+  expect(await git.readHistory(root)).toEqual([{ oid, title: 'title', time: 123000 }])
+  for (const [, args, options] of invoke.mock.calls.slice(1)) {
+    expect(args).toEqual(
+      expect.arrayContaining(['--no-optional-locks', '--no-lazy-fetch', '-C', root]),
+    )
+    expect(options).toMatchObject({
+      shell: false,
+      timeout: 5000,
+      maxBuffer: 8 * 1024 * 1024,
+      env: {
+        GIT_CEILING_DIRECTORIES: dirname(root),
+        GIT_CONFIG_GLOBAL: '/dev/null',
+        GIT_CONFIG_NOSYSTEM: '1',
+      },
+    })
+  }
+  expect(invoke.mock.calls.at(-1)?.[1]).toEqual(
+    expect.arrayContaining(['-20', '--no-use-mailmap', '--no-show-signature', '--no-notes', oid]),
+  )
+})

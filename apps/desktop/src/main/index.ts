@@ -1,3 +1,6 @@
+import { installNotes } from './electron/notes'
+import { createNoteRepository } from './modules/notes/repository'
+import { createNoteService } from './modules/notes/service'
 import { isAbsolute, join, relative, sep } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { app, BrowserWindow, Menu, session, dialog, shell } from 'electron'
@@ -188,13 +191,19 @@ async function start(): Promise<void> {
   const registered = await repository.list()
   if (shuttingDown) return
   const window = createMainWindow(environment.name)
-  const statuses = createStatusService(git.readStatus, (id) => {
-    if (window.isDestroyed()) return
-    const contents = window.webContents
-    if (!contents.isDestroyed() && contents.getURL() === rendererUrl) {
-      contents.send(statusChannels.changed, id)
-    }
-  })
+  const statuses = createStatusService(
+    git.readStatus,
+    (id) => {
+      if (window.isDestroyed()) return
+      const contents = window.webContents
+      if (!contents.isDestroyed() && contents.getURL() === rendererUrl) {
+        contents.send(statusChannels.changed, id)
+      }
+    },
+    git.readHistory,
+  )
+  const notes = createNoteService(createNoteRepository(database.client))
+  app.once('before-quit', installNotes(window, rendererUrl, notes))
   statuses.sync(registered)
   const disposeStatus = installStatus(window, rendererUrl, statuses)
   app.once('before-quit', () => {

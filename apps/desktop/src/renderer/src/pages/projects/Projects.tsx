@@ -2,6 +2,8 @@ import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { Button } from '../../shared/ui/Button'
 import { filterProjects, parentPath } from './model'
 import { useProjects } from './useProjects'
+import { useNotes } from './useNotes'
+import { Notes } from './Notes'
 import { Registration } from './Registration'
 import { GitSummary, branch, stateLabel, dateLabel } from './GitSummary'
 
@@ -38,6 +40,7 @@ export function Projects({ selected, select }: Props) {
   const current =
     results.find((p) => p.id === selected) ?? results.find((p) => p.id === preview) ?? results[0]
   const active = results.find((p) => p.id === cursor) ?? current
+  const notes = useNotes(current?.id)
   const empty = !loading && !failed && !projects.length
   const ids = results.map((p) => p.id).join(',')
   const duplicates = new Set<string>()
@@ -52,7 +55,9 @@ export function Projects({ selected, select }: Props) {
   }, [selected, current, select])
   useEffect(() => {
     const container = list.current
-    if (!container || typeof IntersectionObserver === 'undefined') return
+    if (!container) return
+    prioritize(current?.id ?? null, [])
+    if (typeof IntersectionObserver === 'undefined') return
     const visible = new Set<string>()
     const observer = new IntersectionObserver(
       (entries) => {
@@ -66,7 +71,6 @@ export function Projects({ selected, select }: Props) {
       { root: container },
     )
     for (const row of container.children) observer.observe(row)
-    if (!container.childElementCount) prioritize(null, [])
     return () => observer.disconnect()
   }, [ids, current?.id, prioritize])
   useEffect(() => {
@@ -262,6 +266,7 @@ export function Projects({ selected, select }: Props) {
           </aside>
           {current ? (
             <GitSummary
+              key={current.id}
               project={current}
               snapshot={selectedState}
               refresh={() => refresh(current.id)}
@@ -269,7 +274,9 @@ export function Projects({ selected, select }: Props) {
                 setShowDetail(false)
                 requestAnimationFrame(() => input.current?.focus())
               }}
-            />
+            >
+              <Notes projectId={current.id} state={notes} />
+            </GitSummary>
           ) : (
             <p className="placeholder">다른 프로젝트 이름을 입력하거나 검색을 초기화하세요.</p>
           )}

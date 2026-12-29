@@ -1,4 +1,4 @@
-import type { GitStatus } from '../../../shared/status'
+import type { GitStatus, RecentCommit } from '../../../shared/status'
 import { GitError } from './runner'
 
 type Change = 'added' | 'modified' | 'deleted' | 'conflicted'
@@ -73,10 +73,27 @@ export function parseStatus(output: string, headPointer?: string) {
   }
 }
 
-export function parseCommit(output: string): GitStatus['lastCommit'] {
+function commitFields(seconds: string, title: string) {
+  if (!/^\d+$/.test(seconds)) invalid()
+  const time = Number(seconds) * 1000
+  if (!Number.isSafeInteger(time)) invalid()
+  return { title, time }
+}
+
+export function parseCommit(output: string): NonNullable<GitStatus['lastCommit']> {
   const match = /^(\d+)\0([^\0]*)\0$/.exec(output)
   if (!match) invalid()
-  const time = Number(match[1]) * 1000
-  if (!Number.isSafeInteger(time)) invalid()
-  return { title: match[2], time }
+  return commitFields(match[1], match[2])
+}
+
+export function parseHistory(output: string): RecentCommit[] {
+  const fields = output.split('\0')
+  if (fields.pop() !== '' || fields.length % 3 !== 0 || fields.length > 60) invalid()
+  const commits: RecentCommit[] = []
+  for (let i = 0; i < fields.length; i += 3) {
+    const [oid, seconds, title] = fields.slice(i, i + 3)
+    if (!/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(oid)) invalid()
+    commits.push({ oid, ...commitFields(seconds, title) })
+  }
+  return commits
 }

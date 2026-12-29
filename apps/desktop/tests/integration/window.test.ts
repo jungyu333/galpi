@@ -14,7 +14,7 @@ test('isolates concurrent windows and exposes no system bridge', async () => {
   async function launch() {
     const desktop = await electron.launch({
       args: [resolve('out/test/main/index.js')],
-      env: { ...process.env, TMPDIR: root, TEMP: root, TMP: root },
+      env: { ...process.env, GALPI_SHOW_TEST_WINDOW: '0', TMPDIR: root, TEMP: root, TMP: root },
       timeout: 15000,
     })
     running.push(desktop)
@@ -29,7 +29,7 @@ test('isolates concurrent windows and exposes no system bridge', async () => {
     expect(paths.name).toBe('Galpi Test')
     expect(
       await desktop.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isVisible()),
-    ).toBe(process.env.GALPI_SHOW_TEST_WINDOW === '1')
+    ).toBe(false)
     expect(await realpath(join(paths.data, '..'))).toBe(await realpath(root))
     expect(await realpath(paths.session)).toBe(await realpath(join(paths.data, 'session')))
     expect(await realpath(paths.logs)).toBe(await realpath(join(paths.data, 'logs')))
@@ -57,6 +57,23 @@ test('isolates concurrent windows and exposes no system bridge', async () => {
     const second = await launch()
     expect(first.data).not.toBe(second.data)
     const page = first.page
+    expect(await page.evaluate(() => Object.keys(window.galpi).sort())).toEqual([
+      'notes',
+      'projects',
+      'status',
+    ])
+    expect(await page.evaluate(() => Object.keys(window.galpi.notes).sort())).toEqual([
+      'create',
+      'list',
+      'onChanged',
+      'setCompleted',
+      'setPinned',
+      'update',
+    ])
+    expect(await page.evaluate(() => window.galpi.notes.list('bad'))).toEqual({
+      kind: 'error',
+      code: 'INVALID_REQUEST',
+    })
     expect(await page.evaluate(() => Object.keys(window.galpi.projects).sort())).toEqual([
       'cancel',
       'confirm',

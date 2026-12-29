@@ -253,7 +253,7 @@ test('upgrades version 2 with a WAL backup and preserves all existing profile da
     const storage = await openDatabase(directory)
     await storage.close()
     await finalizeHandles()
-    expect(readStorageState()).toEqual({ ...original, version: 3 })
+    expect(readStorageState()).toEqual({ ...original, version: 4 })
     const backups = join(directory, 'database', 'backups')
     const files = await readdir(backups)
     expect(files).toHaveLength(1)
@@ -268,6 +268,111 @@ test('upgrades version 2 with a WAL backup and preserves all existing profile da
     }
   } finally {
     writer.close()
+  }
+})
+
+async function createVersionThree() {
+  await migrate(directory, [
+    { version: 1, sql: profileSql },
+    { version: 2, sql: firstLaunchSql },
+    { version: 3, sql: projectSql },
+  ])
+}
+
+test('upgrades version 3 with a WAL backup and preserves registered projects', async () => {
+  await createVersionThree()
+  const writer = new DatabaseSync(databasePath)
+  try {
+    writer.exec(`
+      PRAGMA wal_autocheckpoint = 0;
+      INSERT INTO Project (id, workspaceId, name, path, normalizedPath, updatedAt)
+      SELECT '0190a000-0000-7000-8000-000000000001', id, '업무', '/root', '/root', CURRENT_TIMESTAMP
+      FROM Workspace;
+    `)
+    const projects = writer.prepare('SELECT * FROM Project').all()
+    const original = readStorageState()
+    const storage = await openDatabase(directory)
+    try {
+      expect(readStorageState()).toEqual({ ...original, version: 4 })
+      expect(writer.prepare('SELECT * FROM Project').all()).toEqual(projects)
+      expect(writer.prepare('SELECT * FROM Note').all()).toEqual([])
+    } finally {
+      await storage.close()
+    }
+    const backups = join(directory, 'database', 'backups')
+    const files = await readdir(backups)
+    expect(files).toHaveLength(1)
+    const copy = new DatabaseSync(join(backups, files[0]), { readOnly: true })
+    try {
+      expect(copy.prepare('PRAGMA user_version').get()?.user_version).toBe(3)
+      expect(copy.prepare('SELECT * FROM Project').all()).toEqual(projects)
+    } finally {
+      copy.close()
+    }
+  } finally {
+    writer.close()
+  }
+})
+
+test.each(['blocked backup', 'index conflict'])(
+  'preserves the version 3 project and rolls back the note migration after a %s',
+  async (failure) => {
+    await createVersionThree()
+    const db = new DatabaseSync(databasePath)
+    try {
+      db.exec(`
+        INSERT INTO Project (id, workspaceId, name, path, normalizedPath, updatedAt)
+        SELECT 'p', id, 'work', '/root', '/root', CURRENT_TIMESTAMP FROM Workspace;
+      `)
+      const original = db.prepare('SELECT * FROM Project').all()
+      const state = readStorageState()
+      if (failure === 'blocked backup') {
+        await writeFile(join(directory, 'database', 'backups'), 'blocked')
+      } else {
+        // Fail after CREATE TABLE Note within the real migration.
+        db.exec('CREATE INDEX Note_active_pin ON Project(name)')
+      }
+      await expect(openDatabase(directory)).rejects.toThrow()
+      expect(readStorageState()).toEqual(state)
+      expect(db.prepare('SELECT * FROM Project').all()).toEqual(original)
+      expect(db.prepare("SELECT name FROM sqlite_schema WHERE name = 'Note'").get()).toBeUndefined()
+    } finally {
+      db.close()
+    }
+  },
+)
+
+test('enforces note ownership, completion consistency and one live pin per project in SQLite', async () => {
+  const storage = await openDatabase(directory)
+  await storage.close()
+  await finalizeHandles()
+  const db = new DatabaseSync(databasePath, { enableForeignKeyConstraints: true })
+  try {
+    db.exec(`
+      INSERT INTO Project (id, workspaceId, name, path, normalizedPath, updatedAt)
+      SELECT 'p', id, 'work', '/root', '/root', CURRENT_TIMESTAMP FROM Workspace;
+      INSERT INTO Note (id, projectId, content, isPinned, updatedAt)
+      VALUES ('first', 'p', 'one', 1, CURRENT_TIMESTAMP);
+    `)
+    const add = db.prepare(`
+      INSERT INTO Note (id, projectId, content, isPinned, updatedAt)
+      VALUES ('second', ?, 'two', 1, CURRENT_TIMESTAMP)
+    `)
+    expect(() => add.run('missing')).toThrow(/FOREIGN KEY constraint failed/)
+    expect(() => add.run('p')).toThrow(/UNIQUE constraint failed/)
+    expect(() =>
+      db.exec('UPDATE Note SET isCompleted = 1, completedAt = CURRENT_TIMESTAMP'),
+    ).toThrow(/CHECK constraint failed/)
+    expect(() => db.exec('UPDATE Note SET isPinned = 0, isCompleted = 1')).toThrow(
+      /CHECK constraint failed/,
+    )
+    expect(() => db.exec('UPDATE Note SET completedAt = CURRENT_TIMESTAMP')).toThrow(
+      /CHECK constraint failed/,
+    )
+    db.exec('UPDATE Note SET deletedAt = CURRENT_TIMESTAMP')
+    add.run('p')
+  } finally {
+    db.close()
   }
 })
 

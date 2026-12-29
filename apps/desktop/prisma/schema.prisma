@@ -59,6 +59,24 @@ model Project {
   deletedAt      DateTime?
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
+  notes          Note[]
 
   @@index([workspaceId])
+}
+
+model Note {
+  id                 String    @id @default(uuid(7))
+  projectId          String
+  project            Project   @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  content            String
+  isCompleted        Boolean   @default(false)
+  // An SQL partial unique index limits each project to one live pin.
+  isPinned           Boolean   @default(false)
+  completedAt        DateTime?
+  deletedAt          DateTime?
+  importedFromNoteId String?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  @@unique([projectId, importedFromNoteId])
 }

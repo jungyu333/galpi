@@ -1,4 +1,5 @@
 import type { Project } from '../../../../shared/projects'
+import type { ReactNode } from 'react'
 import type { StatusSnapshot, StatusError, GitStatus } from '../../../../shared/status'
 import { Button } from '../../shared/ui/Button'
 
@@ -31,14 +32,16 @@ export function GitSummary({
   snapshot,
   refresh,
   back,
+  children,
 }: {
   project: Project
   snapshot?: StatusSnapshot
   refresh: () => void
   back: () => void
+  children?: ReactNode
 }) {
   const status = snapshot?.status
-  const commit = status?.lastCommit
+  const refreshing = snapshot?.refreshing || snapshot?.history?.refreshing
   return (
     <article className="detail" aria-label="선택한 프로젝트" key={project.id}>
       <Button variant="secondary" className="back" onClick={back}>
@@ -51,8 +54,8 @@ export function GitSummary({
           <h3 id="git-title">Git 상태</h3>
           <Button
             variant="secondary"
-            onClick={snapshot?.refreshing ? undefined : refresh}
-            aria-disabled={snapshot?.refreshing}
+            onClick={refreshing ? undefined : refresh}
+            aria-disabled={refreshing}
           >
             <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
               <path d="M14 7a6 6 0 1 0-1 4M14 2v5H9" />
@@ -113,14 +116,74 @@ export function GitSummary({
                 마지막 fetch 기준입니다. 갈피는 원격 정보를 가져오지 않습니다.
               </p>
             </div>
-            <h3>마지막 커밋</h3>
-            <p className="commit">
-              {commit ? commit.title || '제목 없음' : '아직 커밋이 없습니다.'}
-            </p>
-            {commit && <p className="muted">{dateLabel(commit.time)}</p>}
           </>
         )}
       </section>
+      {children}
+      <RecentCommits snapshot={snapshot} />
     </article>
+  )
+}
+
+function RecentCommits({ snapshot }: { snapshot?: StatusSnapshot }) {
+  const history = snapshot?.history
+  const last = snapshot?.status?.lastCommit
+  const first = history?.commits[0]
+  const statusIsNewer = (snapshot?.updatedAt ?? -1) > (history?.updatedAt ?? -1)
+  const differs = last?.oid
+    ? first?.oid !== last.oid
+    : first?.time !== last?.time || first?.title !== last?.title
+  const useStatus = !history || (statusIsNewer && differs)
+  const commits = useStatus ? [] : history.commits
+  const error = history?.error
+  const loading = history?.refreshing
+  const fallback = useStatus && last
+  return (
+    <section className="dashboard-section history" aria-labelledby="history-title">
+      <div className="flex items-center gap-2">
+        <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+          <circle cx="8" cy="8" r="7" />
+          <path d="M8 4V8L11 10" />
+        </svg>
+        <h3 id="history-title">최근 커밋</h3>
+      </div>
+      {loading && (
+        <p role="status" className="muted">
+          최근 커밋을 확인하는 중입니다.
+        </p>
+      )}
+      {error && !loading && (
+        <p className="error" role="status">
+          최근 커밋을 확인하지 못했습니다. {errors[error]} ·{' '}
+          {commits.length ? '이전 결과입니다. ' : ''}새로고침하세요.
+        </p>
+      )}
+      {!error &&
+        !loading &&
+        !commits.length &&
+        !fallback &&
+        (history?.updatedAt != null || snapshot?.status?.unborn) && (
+          <p className="muted">아직 커밋이 없습니다.</p>
+        )}
+      {fallback && (
+        <div className="last-commit">
+          <span className="muted">마지막 커밋</span>
+          <span>{last.title || '제목 없음'}</span>
+          {last.oid && <code title={last.oid}>{last.oid.slice(0, 7)}</code>}
+          <time className="muted">{dateLabel(last.time)}</time>
+        </div>
+      )}
+      {commits.length > 0 && (
+        <ol className="commit-list">
+          {commits.map(({ oid, title, time }) => (
+            <li key={oid}>
+              <span>{title || '제목 없음'}</span>
+              <code title={oid}>{oid.slice(0, 7)}</code>
+              <time className="muted">{dateLabel(time)}</time>
+            </li>
+          ))}
+        </ol>
+      )}
+    </section>
   )
 }
