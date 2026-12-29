@@ -74,16 +74,16 @@ Electron 공통 API로 처리할 수 있는 동작은 공유한다. 에디터, �
 
 ### 프로젝트 등록 요청 (M1-1)
 
-Main이 폴더 선택기를 연다. 화면에서 임의 경로나 작업 공간 ID를 받지 않는다. 하위 폴더를 고르면 루트 경로와 일회용 확인 토큰을 돌려준다. 확인할 때 선택한 폴더에서 루트를 다시 구하고 대상이 달라졌으면 저장을 중단한다. 취소하거나 문서를 떠나면 대기 중인 확인을 폐기한다. 등록 성공 시 프로젝트 ID를 알리고, 중복이면 기존 ID를 반환한다. 등록 성공 직후 Main이 해당 프로젝트의 Git 상태 조회를 예약한다. 등록 화면은 M1-3에서 연결한다.
+Main이 폴더 선택기를 연다. 화면에서 임의 경로나 작업 공간 ID를 받지 않는다. 하위 폴더를 고르면 루트 경로와 일회용 확인 토큰을 돌려준다. 확인할 때 선택한 폴더에서 루트를 다시 구하고 대상이 달라졌으면 저장을 중단한다. 취소하거나 문서를 떠나면 대기 중인 확인을 폐기한다. 등록 성공 시 프로젝트 ID를 알리고, 중복이면 기존 ID를 반환한다. 등록 성공 직후 Main이 해당 프로젝트의 Git 상태 조회를 예약한다. M1-3 화면은 성공·중복 결과의 프로젝트 ID를 선택하고, 취소와 오류에서는 입력 흐름을 복구한다. 숨김 Electron 실제 UI 시나리오가 통과했다.
 
 ## 화면 구성
 
-Renderer에 점진적 FSD를 적용한다. app, pages, shared로 시작하고 재사용할 책임이 생기면 widgets, features, entities를 추가한다. 의존 방향은 app → pages → widgets → features → entities → shared다. 중간 계층은 건너뛸 수 있다. 다른 Slice는 공개 API로 접근하고 같은 계층 간 직접 참조는 원칙적으로 금지한다.
+Renderer에 점진적 FSD를 적용한다. app, pages, shared로 시작하고 재사용할 책임이 생기면 widgets, features, entities를 추가한다. 의존 방향은 app → pages → widgets → features → entities → shared다. 중간 계층은 건너뛸 수 있다. 다른 Slice는 공개 API로 접근하고 같은 계층 간 직접 참조는 원칙적으로 금지한다. M1-3의 `renderer/src/pages/projects`는 등록, 목록·검색, 선택한 프로젝트의 Git 요약을 구성한다. `app`은 Query와 메모리 Router를 제공하며 프로젝트 ID를 메모리 탐색 상태에 둔다. 화면은 `shared/api/api.ts`의 allowlist API만 호출한다.
 
 - Tailwind CSS와 shadcn/ui를 사용한다. Lucide React, Motion, cmdk는 필요할 때 검토한다.
 - TanStack Router는 메인 창의 탐색 상태와 프로젝트 ID를 소유한다. 빠른 팝업과 갈피 꽂기 창은 각각 단일 화면으로 시작한다.
 - React 지역 상태는 입력 등 한 컴포넌트의 임시 값에, Zustand는 창 안에서 공유하는 UI 상태에 사용한다.
-- TanStack Query는 창별 조회 캐시와 변경 요청을 담당한다. 조회 결과를 Zustand에 다시 저장하지 않는다.
+- TanStack Query는 창별 조회 캐시와 변경 요청을 담당한다. 조회 결과를 Zustand에 다시 저장하지 않는다. M1-3은 프로젝트 목록 및 ID별 Git 스냅샷에 적용한다. Router는 메모리 히스토리로 선택 ID를 보유해 Main의 문서 URL 검증을 유지한다. Tailwind CSS v4와 로컬 버튼 컴포넌트를 적용했다. 실제 Windows·macOS IME와 보조 기술 확인은 별도 진행한다.
 - 예를 들어 갈피 저장 후 Main은 해당 프로젝트 ID를 포함한 변경 이벤트를 보낸다. 대시보드와 팝업은 관련 갈피 목록을 갱신한다.
 
 ## 창 생명주기

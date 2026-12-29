@@ -1,6 +1,6 @@
 # 갈피 개발 로드맵
 
-**현재는 기본 창, 최초 실행 데이터(FR-14), M1 프로젝트 등록·보존과 Git 상태 갱신 API까지 구현했다.** Electron, React, TypeScript, 로컬 SQLite와 Windows·macOS 자동 검증을 구성했다. 재실행해도 기존 프로필·기본 작업 공간·설정을 보존한다. 기본 공간에 작업 트리를 하나씩 등록하고 재실행 후 조회할 수 있는 내부 API를 마련했다. 등록한 프로젝트의 Git 상태를 Main에서 개별 조회하고 메모리에 보관한다(M1-2). 다음은 [화면 명세](design/screens.md)에 따른 등록·목록·검색 UI(M1-3)다. FR-01·03·04·10~13의 전체 흐름은 화면을 연결한 뒤 검증한다. [개발 환경 준비](development/setup.md)에서 실행 및 데이터 복구 방법을 확인할 수 있다. 기능별 완료 여부는 [요구사항](requirements.md)에서 관리한다.
+**M1-3 프로젝트 등록·목록·검색 UI가 구현됐다.** Renderer의 `pages/projects`가 폴더 선택·루트 확인, 이름 검색, 프로젝트 선택, Git 상태 요약과 수동 갱신을 제공한다. 로컬 `make check`와 숨김 Electron UI 시나리오가 통과했고, 임시 저장소 50개로 검색과 스크롤을 측정했다. 실제 macOS·Windows의 한국어 IME와 보조 기술 확인은 남아 있다. 양 OS의 자동 검사 결과는 PR에서 확인한다. 요구사항의 완료 표시는 남은 검증 뒤 갱신한다. [개발 환경 준비](development/setup.md)에서 실행 및 데이터 복구 방법을 확인할 수 있다.
 
 개발용 하네스는 [작업 유형별 절차](../AGENTS.md#coordinate-work), [세션 복원](harness/sessions.md), [Context7](harness/context7.md), [GitHub 작업 양식](harness/github.md)을 사용한다. Phase 9에서 확인한 범위와 남은 항목은 [macOS 검증 결과](harness/integration-testing.md#macos-검증-결과)에 기록했다.
 
