@@ -1,6 +1,6 @@
 # 갈피 개발 로드맵
 
-**M1-3 프로젝트 등록·목록·검색 UI가 구현됐다.** Renderer의 `pages/projects`가 폴더 선택·루트 확인, 이름 검색, 프로젝트 선택, Git 상태 요약과 수동 갱신을 제공한다. 로컬 `make check`와 숨김 Electron UI 시나리오가 통과했고, 임시 저장소 50개로 검색과 스크롤을 측정했다. 실제 macOS·Windows의 한국어 IME와 보조 기술 확인은 남아 있다. 양 OS의 자동 검사 결과는 PR에서 확인한다. 요구사항의 완료 표시는 남은 검증 뒤 갱신한다. [개발 환경 준비](development/setup.md)에서 실행 및 데이터 복구 방법을 확인할 수 있다.
+**M2 프로젝트 대시보드와 갈피를 구현했다.** 선택한 작업 트리의 Git 상태와 최근 커밋 최대 20개를 확인하고, 한 줄 갈피를 작성·수정·완료·고정할 수 있다. 연결된 작업 트리 두 개의 갈피가 브랜치 변경과 숨김 Electron 재실행 후에도 분리되는 것을 확인했다. 작성자 필터와 삭제·복원은 후속 P1 범위다. 실제 macOS·Windows의 한국어 IME와 보조 기술 확인은 남아 있다. 양 OS의 자동 검사 결과는 PR에서 확인한다. [개발 환경 준비](development/setup.md)에서 실행 및 데이터 복구 방법을 확인할 수 있다.
 
 개발용 하네스는 [작업 유형별 절차](../AGENTS.md#coordinate-work), [세션 복원](harness/sessions.md), [Context7](harness/context7.md), [GitHub 작업 양식](harness/github.md)을 사용한다. Phase 9에서 확인한 범위와 남은 항목은 [macOS 검증 결과](harness/integration-testing.md#macos-검증-결과)에 기록했다.
 

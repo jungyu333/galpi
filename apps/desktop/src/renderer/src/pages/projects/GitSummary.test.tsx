@@ -55,3 +55,39 @@ test.each(['merge', 'rebase'] as const)(
     expect(refresh).not.toHaveBeenCalled()
   },
 )
+
+test('prefers a newer empty history over a stale last commit', () => {
+  show({}, { history: { commits: [], updatedAt: 3000, refreshing: false, error: null } })
+  expect(screen.getByText('아직 커밋이 없습니다.')).toBeTruthy()
+  expect(screen.queryByText('결제')).toBeNull()
+})
+
+test('does not combine a newer last commit with an older branch history', () => {
+  const commits = Array.from({ length: 20 }, (_, index) => ({
+    oid: String(index).padStart(40, '0'),
+    title: '이전 브랜치 ' + index,
+    time: 1000 - index,
+  }))
+  show({}, { history: { commits, updatedAt: 1500, refreshing: false, error: null } })
+  expect(screen.getByText('결제')).toBeTruthy()
+  expect(screen.queryByText('이전 브랜치 0')).toBeNull()
+})
+
+test('retains a matching history when status is newer and marks failed reads', () => {
+  const commits = [{ oid: 'a'.repeat(40), title: '결제', time: 1000 }]
+  show({}, { history: { commits, updatedAt: 1500, refreshing: false, error: 'TIMEOUT' } })
+  expect(screen.getByText('결제')).toBeTruthy()
+  expect(screen.getByText('aaaaaaa')).toBeTruthy()
+  expect(screen.getByText(/이전 결과입니다/)).toBeTruthy()
+})
+
+test('distinguishes branch tips with identical titles and timestamps by commit id', () => {
+  const commits = [{ oid: 'a'.repeat(40), title: '결제', time: 1000 }]
+  show(
+    { lastCommit: { ...commits[0], oid: 'b'.repeat(40) } },
+    { history: { commits, updatedAt: 1500, refreshing: false, error: null } },
+  )
+  expect(screen.getByText('결제')).toBeTruthy()
+  expect(screen.queryByText('aaaaaaa')).toBeNull()
+  expect(screen.getByText('bbbbbbb')).toBeTruthy()
+})

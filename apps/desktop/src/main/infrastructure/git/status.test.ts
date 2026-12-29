@@ -13,7 +13,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, test } from 'vitest'
 import { createGitExecutor } from './index'
-import { parseCommit, parseStatus } from './status'
+import { parseCommit, parseHistory, parseStatus } from './status'
 
 let directory: string
 let root: string
@@ -84,7 +84,7 @@ test('counts each changed file once and preserves Git metadata and worktree cont
   expect(await git.readStatus(root)).toMatchObject({
     branch: 'main',
     ahead: null,
-    lastCommit: { title: '첫 커밋', time },
+    lastCommit: { title: '첫 커밋', time, oid: run('rev-parse', 'HEAD').trim() },
     changes: { added: 1, modified: 2, deleted: 1, conflicted: 0, total: 4 },
   })
   expect(await snapshot()).toEqual(before)
@@ -287,4 +287,61 @@ test('distinguishes a branch named like the detached marker from a detached chec
   })
   run('checkout', '--detach', '-q')
   expect(await git.readStatus(root)).toMatchObject({ branch: null, detached: true, unborn: false })
+})
+
+test.each([0, 1, 20, 21])('reads at most 20 recent commits from a history of %i', async (count) => {
+  for (let i = 0; i < count; i++) {
+    run(
+      'commit',
+      '--allow-empty',
+      '--author',
+      'Author ' + i + ' <test' + i + '@example.invalid>',
+      '-qm',
+      '갈피 | ' + i,
+    )
+  }
+  if (count) run('checkout', '--detach', '-q')
+  const expected = count
+    ? run('log', '-20', '--format=%H %ct')
+        .trim()
+        .split(/\r?\n/)
+        .map((line, index) => {
+          const [oid, seconds] = line.split(' ')
+          return { oid, title: '갈피 | ' + (count - index - 1), time: Number(seconds) * 1000 }
+        })
+    : []
+  const head = await readFile(join(root, '.git', 'HEAD'))
+  expect(await git.readHistory(root)).toEqual(expected)
+  expect(await readFile(join(root, '.git', 'HEAD'))).toEqual(head)
+})
+
+test('rejects invalid history instead of returning a partial list', () => {
+  const record = 'a'.repeat(40) + '\0' + '123\0제목\0'
+  for (const output of [
+    record.slice(0, -1),
+    record + 'abc\0',
+    record.repeat(21),
+    record.replace('123', 'invalid'),
+  ]) {
+    expect(() => parseHistory(output)).toThrow('GIT_FAILED')
+  }
+})
+
+test('rejects a history read outside the registered root and blocks alternate object stores', async () => {
+  await expect(git.readHistory(join(root, '.git'))).rejects.toMatchObject({ code: 'NOT_WORKTREE' })
+  await writeFile(join(root, '.git', 'objects', 'info', 'alternates'), 'elsewhere')
+  await expect(git.readHistory(root)).rejects.toMatchObject({ code: 'UNSUPPORTED_PATH' })
+})
+
+test('reads only the current worktree history without modifying the index or files', async () => {
+  await commit()
+  const linked = join(directory, 'linked')
+  run('worktree', 'add', '-q', '-b', 'linked', linked)
+  run('commit', '--allow-empty', '-qm', 'Main only')
+  const paths = ['.git/HEAD', '.git/index', 'edit', 'old']
+  const snapshot = () => Promise.all(paths.map((path) => readFile(join(root, path))))
+  const before = await snapshot()
+  expect((await git.readHistory(linked)).map(({ title }) => title)).toEqual(['첫 커밋'])
+  expect((await git.readHistory(root)).map(({ title }) => title)).toEqual(['Main only', '첫 커밋'])
+  expect(await snapshot()).toEqual(before)
 })

@@ -13,6 +13,7 @@ function mount(items = projects) {
   const subscribe = () => () => {}
   vi.stubGlobal('scrollTo', vi.fn())
   vi.stubGlobal('galpi', {
+    notes: { list: async () => ({ kind: 'notes', notes: [] }), onChanged: subscribe },
     projects: { list: async () => ({ kind: 'list', projects: items }), onChanged: subscribe },
     status: {
       onChanged: subscribe,

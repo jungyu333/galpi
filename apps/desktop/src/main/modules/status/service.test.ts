@@ -229,3 +229,207 @@ it('uses a common timestamp even when notifications take time within one batch',
     clock.mockRestore()
   }
 })
+
+const commits = [{ oid: 'a'.repeat(40), title: 'First', time: 1000 }]
+
+it('loads history only for the selection and refreshes explicitly while hidden', async () => {
+  const readHistory = vi.fn(async () => commits)
+  const service = createStatusService(async () => status, vi.fn(), readHistory)
+  service.sync(projects)
+  service.prioritize('0', ['0', '1'])
+  expect(service.get('0')?.history?.refreshing).toBe(true)
+  await vi.advanceTimersByTimeAsync(90_000)
+  expect(readHistory).toHaveBeenCalledTimes(1)
+  expect(service.get('0')?.history).toMatchObject({ commits, error: null, refreshing: false })
+  expect(service.get('1')?.history).toBeUndefined()
+  service.refresh('0')
+  service.refresh('1')
+  await vi.advanceTimersByTimeAsync(0)
+  expect(readHistory).toHaveBeenCalledTimes(2)
+  expect(service.get('1')?.history).toBeUndefined()
+  service.close()
+})
+
+it('keeps status and history failures independent and preserves the previous list', async () => {
+  const read = vi.fn(async () => status)
+  const history = vi.fn(async () => commits)
+  const service = createStatusService(read, vi.fn(), history)
+  service.sync(projects)
+  service.prioritize('0', [])
+  await vi.advanceTimersByTimeAsync(0)
+  const updatedAt = Date.now()
+  history.mockRejectedValueOnce(new GitError('TIMEOUT'))
+  service.refresh('0')
+  await vi.advanceTimersByTimeAsync(0)
+  expect(service.get('0')).toMatchObject({
+    status,
+    error: null,
+    history: { commits, updatedAt, error: 'TIMEOUT' },
+  })
+  read.mockRejectedValueOnce(new GitError('GIT_FAILED'))
+  history.mockResolvedValueOnce([])
+  service.refresh('0')
+  await vi.advanceTimersByTimeAsync(0)
+  expect(service.get('0')).toMatchObject({
+    error: 'GIT_FAILED',
+    history: { commits: [], error: null },
+  })
+  service.close()
+})
+
+it('discards obsolete history after a path change and isolates a new selection', async () => {
+  let finish!: (value: typeof commits) => void
+  const old = new Promise<typeof commits>((resolve) => {
+    finish = resolve
+  })
+  const history = vi.fn(async (path: string) => (path === '/repo/0' ? old : []))
+  const service = createStatusService(async () => status, vi.fn(), history)
+  service.sync(projects)
+  service.prioritize('0', [])
+  service.prioritize('1', [])
+  service.sync([{ id: '0', path: '/other' }, projects[1]])
+  service.prioritize('0', [])
+  await vi.advanceTimersByTimeAsync(0)
+  finish(commits)
+  await vi.advanceTimersByTimeAsync(0)
+  expect(service.get('1')?.history?.commits).toEqual([])
+  expect(service.get('0')?.history?.commits).toEqual([])
+  service.close()
+})
+
+it('shares four slots with status reads and drops superseded queued history', async () => {
+  const gate = pendingRead()
+  const read = vi.fn(() => gate.promise)
+  const history = vi.fn(async () => commits)
+  const service = createStatusService(read, vi.fn(), history)
+  service.sync(projects)
+  service.setVisible(true)
+  service.prioritize('0', [])
+  service.prioritize('1', [])
+  expect(read).toHaveBeenCalledTimes(4)
+  expect(history).not.toHaveBeenCalled()
+  expect(service.get('0')?.history?.refreshing).toBe(false)
+  gate.resolve(status)
+  await vi.advanceTimersByTimeAsync(0)
+  expect(history).toHaveBeenCalledTimes(1)
+  expect(history).toHaveBeenCalledWith('/repo/1')
+  service.close()
+})
+
+it('reuses recent history on selection and refreshes it only while visible', async () => {
+  const history = vi.fn(async () => commits)
+  const service = createStatusService(async () => status, vi.fn(), history)
+  service.sync(projects.slice(0, 2))
+  service.setVisible(true)
+  service.prioritize('0', [])
+  await vi.advanceTimersByTimeAsync(30_000)
+  service.prioritize('1', [])
+  service.prioritize('0', [])
+  await vi.advanceTimersByTimeAsync(0)
+  expect(history).toHaveBeenCalledTimes(2)
+  await vi.advanceTimersByTimeAsync(30_000)
+  expect(history).toHaveBeenCalledTimes(3)
+  service.setVisible(false)
+  await vi.advanceTimersByTimeAsync(90_000)
+  expect(history).toHaveBeenCalledTimes(3)
+  service.close()
+})
+
+it('invalidates a recent history after HEAD changes even if title and time match', async () => {
+  const next = { ...commits[0], oid: 'b'.repeat(40) }
+  const read = vi.fn(async () => ({ ...status, lastCommit: commits[0] }))
+  const history = vi.fn(async () => commits)
+  const service = createStatusService(read, vi.fn(), history)
+  service.sync(projects.slice(0, 1))
+  service.setVisible(true)
+  service.prioritize('0', [])
+  await vi.advanceTimersByTimeAsync(0)
+  read.mockResolvedValueOnce({ ...status, lastCommit: next })
+  history.mockResolvedValueOnce([next, ...commits])
+  await vi.advanceTimersByTimeAsync(30_000)
+  expect(service.get('0')?.history?.commits).toEqual([next, ...commits])
+  service.close()
+})
+
+it('retries a history that started before the selected HEAD changed', async () => {
+  const next = { ...commits[0], oid: 'b'.repeat(40) }
+  let finish!: (value: typeof commits) => void
+  const old = new Promise<typeof commits>((resolve) => {
+    finish = resolve
+  })
+  const read = vi.fn(async () => ({ ...status, lastCommit: commits[0] }))
+  const history = vi.fn(async () => commits)
+  const service = createStatusService(read, vi.fn(), history)
+  service.sync(projects.slice(0, 1))
+  service.setVisible(true)
+  service.prioritize('0', [])
+  await vi.advanceTimersByTimeAsync(0)
+  read.mockResolvedValueOnce({ ...status, lastCommit: next })
+  history.mockImplementationOnce(() => old).mockResolvedValueOnce([next, ...commits])
+  service.refresh('0')
+  await vi.advanceTimersByTimeAsync(0)
+  finish(commits)
+  await vi.advanceTimersByTimeAsync(0)
+  expect(service.get('0')?.history?.commits).toEqual([next, ...commits])
+  service.close()
+})
+
+it('reconciles stale branch status when selection loads a different HEAD', async () => {
+  const next = { ...commits[0], oid: 'b'.repeat(40) }
+  const read = vi.fn(async () => ({ ...status, lastCommit: commits[0] }))
+  const history = vi.fn(async () => [next, ...commits])
+  const service = createStatusService(read, vi.fn(), history)
+  service.register(projects[0])
+  await vi.advanceTimersByTimeAsync(0)
+  read.mockResolvedValueOnce({ ...status, branch: 'feature', lastCommit: next })
+  service.prioritize('0', [])
+  await vi.advanceTimersByTimeAsync(0)
+  expect(service.get('0')).toMatchObject({
+    status: { branch: 'feature', lastCommit: next },
+    history: { commits: [next, ...commits] },
+  })
+  expect(read).toHaveBeenCalledTimes(2)
+  expect(history).toHaveBeenCalledTimes(1)
+  service.close()
+})
+
+it('bounds reconciliation when status and history continue to disagree', async () => {
+  const read = vi.fn(async () => ({ ...status, lastCommit: commits[0] }))
+  const history = vi.fn(async () => [{ ...commits[0], oid: 'b'.repeat(40) }])
+  const service = createStatusService(read, vi.fn(), history)
+  service.register(projects[0])
+  await vi.advanceTimersByTimeAsync(0)
+  service.prioritize('0', [])
+  await vi.advanceTimersByTimeAsync(0)
+  expect(read).toHaveBeenCalledTimes(2)
+  expect(history).toHaveBeenCalledTimes(1)
+  service.close()
+})
+
+it('reconciles once when new history precedes an in-flight response from the old branch', async () => {
+  const original = { ...status, lastCommit: commits[0] }
+  const next = { ...commits[0], oid: 'b'.repeat(40) }
+  const read = vi.fn(async () => original)
+  const history = vi.fn(async () => [next])
+  const service = createStatusService(read, vi.fn(), history)
+  service.register(projects[0])
+  await vi.advanceTimersByTimeAsync(0)
+  let finish!: (value: typeof original) => void
+  const pending = new Promise<typeof original>((resolve) => {
+    finish = resolve
+  })
+  read
+    .mockImplementationOnce(() => pending)
+    .mockResolvedValueOnce({ ...original, branch: 'feature', lastCommit: next })
+  service.refresh('0')
+  service.prioritize('0', [])
+  await vi.advanceTimersByTimeAsync(0)
+  expect(service.get('0')?.history?.commits).toEqual([next])
+  expect(service.get('0')?.refreshing).toBe(true)
+  finish(original)
+  await vi.advanceTimersByTimeAsync(0)
+  expect(service.get('0')?.status?.branch).toBe('feature')
+  expect(read).toHaveBeenCalledTimes(3)
+  expect(history).toHaveBeenCalledTimes(1)
+  service.close()
+})

@@ -1,6 +1,7 @@
 import { z } from 'zod'
 
 const count = z.int().nonnegative()
+const oid = z.string().regex(/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/)
 const gitStatus = z.strictObject({
   branch: z.string().nullable(),
   detached: z.boolean(),
@@ -15,7 +16,7 @@ const gitStatus = z.strictObject({
     conflicted: count,
     total: count,
   }),
-  lastCommit: z.strictObject({ title: z.string(), time: z.int() }).nullable(),
+  lastCommit: z.strictObject({ title: z.string(), time: z.int(), oid: oid.optional() }).nullable(),
 })
 const statusError = z.enum([
   'MISSING',
@@ -28,9 +29,24 @@ const statusError = z.enum([
   'GIT_FAILED',
   'ROOT_CHANGED',
 ])
+const commit = z.strictObject({
+  oid,
+  title: z.string(),
+  time: z.int(),
+})
+export type RecentCommit = z.infer<typeof commit>
+
 export const snapshotSchema = z.strictObject({
   id: z.uuid(),
   status: gitStatus.nullable(),
+  history: z
+    .strictObject({
+      commits: z.array(commit).max(20),
+      updatedAt: count.nullable(),
+      refreshing: z.boolean(),
+      error: statusError.nullable(),
+    })
+    .optional(),
   updatedAt: count.nullable(),
   refreshing: z.boolean(),
   error: statusError.nullable(),

@@ -474,3 +474,175 @@ dialog code {
   bottom: auto;
   top: 60px;
 }
+
+/* The project dashboard shares the list's density and semantic colors. */
+.detail {
+  scroll-padding-block: 16px;
+}
+.detail .path {
+  margin-bottom: 20px;
+}
+.detail .stats {
+  margin: 8px 0 0;
+  padding: 12px 16px;
+}
+.stats .counts {
+  margin: 8px 0;
+  padding: 8px 0;
+}
+.dashboard-section {
+  margin-top: 24px;
+}
+.dashboard-section > .flex svg,
+.note-row button,
+.commit-list code {
+  color: var(--muted);
+}
+.dashboard-section > p,
+.dashboard-section > .flex + .flex {
+  margin-top: 8px;
+}
+.note-count {
+  background: var(--surface);
+  border-radius: 4px;
+  padding: 2px 6px;
+}
+.note-add {
+  color: var(--action);
+  padding: 4px 8px;
+  min-height: 32px;
+}
+.note-add:not([aria-disabled='true']):hover,
+.note-row button:not([aria-disabled='true']):hover {
+  background: var(--surface);
+  color: var(--action);
+}
+.note-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0;
+}
+.note-form input {
+  flex: 1 1 180px;
+  min-width: 0;
+  border: 1px solid var(--outline);
+  border-radius: 6px;
+  background: var(--canvas);
+  padding: 6px 12px;
+}
+.note-form input::placeholder {
+  color: var(--muted);
+}
+.note-notice {
+  font-size: 13px;
+  color: var(--muted);
+}
+.note-notice[role='alert'] {
+  color: var(--danger);
+}
+.note-list,
+.commit-list {
+  margin-top: 8px;
+}
+.note-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 45px;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--divider);
+  border-left: 3px solid transparent;
+}
+.note-row button {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+}
+.note-row button[aria-disabled='true'],
+.note-add[aria-disabled='true'],
+.note-form button[aria-disabled='true'] {
+  cursor: default;
+}
+.note-row[data-pinned='true'] {
+  background: var(--selected);
+  border-left-color: var(--action);
+  border-radius: 6px;
+  min-height: 51px;
+  font-weight: 600;
+}
+.note-text {
+  flex: 1;
+  min-width: 0;
+  white-space: pre-wrap;
+}
+.note-row[data-completed='true'] .note-text {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+.note-row [aria-checked='true'],
+.note-row[data-pinned='true'] button:last-child,
+.pinned-label {
+  color: var(--action);
+}
+.pinned-label {
+  font-size: 12px;
+  flex: none;
+}
+.last-commit,
+.commit-list li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: center;
+  min-height: 38px;
+  padding: 6px 8px;
+}
+.last-commit > span:nth-child(2),
+.commit-list li > span {
+  flex: 1 1 160px;
+  min-width: 0;
+}
+.commit-list {
+  padding-left: 14px;
+}
+.commit-list li {
+  position: relative;
+  padding-left: 24px;
+}
+.commit-list li::before {
+  content: '';
+  position: absolute;
+  left: -4px;
+  top: calc(50% - 4px);
+  width: 9px;
+  height: 9px;
+  border: 2px solid var(--action);
+  background: var(--canvas);
+  border-radius: 50%;
+}
+.commit-list li:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: calc(50% + 5px);
+  bottom: calc(-50% + 4px);
+  border-left: 1px solid var(--action);
+}
+.commit-list code {
+  font-size: 12px;
+}
+@media (max-width: 770px) {
+  .note-row {
+    padding-inline: 4px;
+    gap: 4px;
+  }
+  .commit-list li {
+    padding-left: 16px;
+  }
+  .commit-list li > span {
+    flex-basis: 100%;
+  }
+}

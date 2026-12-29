@@ -12,3 +12,12 @@ export const statusChannels = {
   prioritize: 'status:prioritize',
   changed: 'status:changed',
 } as const
+
+export const noteChannels = {
+  list: 'notes:list',
+  create: 'notes:create',
+  update: 'notes:update',
+  setCompleted: 'notes:setCompleted',
+  setPinned: 'notes:setPinned',
+  changed: 'notes:changed',
+} as const

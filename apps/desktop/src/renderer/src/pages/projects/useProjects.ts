@@ -32,6 +32,7 @@ async function readSnapshot(
   return {
     id,
     status: previous?.status ?? null,
+    history: previous?.history && { ...previous.history, refreshing: false, error: 'GIT_FAILED' },
     updatedAt: previous?.updatedAt ?? null,
     refreshing: false,
     error: 'GIT_FAILED',
