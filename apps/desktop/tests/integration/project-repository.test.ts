@@ -2,24 +2,37 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setImmediate } from 'node:timers/promises'
-import { expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { openDatabase } from '../../src/main/infrastructure/database'
 import { PathError } from '../../src/main/platform/paths'
 import { createProjectRepository } from '../../src/main/modules/projects/repository'
 
+let directory: string
+
+beforeEach(async () => {
+  directory = await mkdtemp(join(tmpdir(), 'galpi projects-'))
+})
+
+afterEach(async () => {
+  // Release captured Prisma promises and let libSQL finalize after the test stack
+  // unwinds. Windows cannot unlink a database while native handles remain open.
+  vi.clearAllMocks()
+  vi.restoreAllMocks()
+  await setImmediate()
+  if (!global.gc) throw new Error('Run integration tests with --execArgv=--expose-gc')
+  global.gc()
+  await setImmediate()
+  await rm(directory, { recursive: true, force: true, maxRetries: 3 })
+})
+
 async function withStorage(
   run: (storage: Awaited<ReturnType<typeof openDatabase>>, directory: string) => Promise<void>,
 ) {
-  const directory = await mkdtemp(join(tmpdir(), 'galpi projects-'))
   const storage = await openDatabase(directory)
   try {
     await run(storage, directory)
   } finally {
     await storage.close()
-    await setImmediate()
-    global.gc?.()
-    await setImmediate()
-    await rm(directory, { recursive: true, force: true, maxRetries: 3 })
   }
 }
 
