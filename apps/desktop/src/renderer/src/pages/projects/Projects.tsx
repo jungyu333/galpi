@@ -1,0 +1,291 @@
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { Button } from '../../shared/ui/Button'
+import { filterProjects, parentPath } from './model'
+import { useProjects } from './useProjects'
+import { Registration } from './Registration'
+import { GitSummary, branch, stateLabel, dateLabel } from './GitSummary'
+
+function activity(time: number) {
+  const date = new Date(time)
+  if (Number.isNaN(date.getTime())) return '시각 미상'
+  return date.toDateString() === new Date().toDateString()
+    ? date.toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', hour12: false })
+    : date.toLocaleDateString('ko-KR', { year: '2-digit', month: 'numeric', day: 'numeric' })
+}
+
+function Brand() {
+  return (
+    <h1 aria-label="갈피" className="flex items-center">
+      <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
+        <path fill="currentColor" stroke="none" d="M4 4Q4 2 6 2H18Q20 2 20 4V22L12 17L4 22Z" />
+      </svg>
+      <span lang="en">
+        Gal<span>pi</span>
+      </span>
+    </h1>
+  )
+}
+type Props = { selected?: string; select: (id: string) => void }
+export function Projects({ selected, select }: Props) {
+  const { projects, snapshots, loading, failed, reload, refresh, prioritize } = useProjects()
+  const [search, setSearch] = useState('')
+  const [preview, setPreview] = useState<string>()
+  const [cursor, setCursor] = useState<string>()
+  const [showDetail, setShowDetail] = useState(false)
+  const input = useRef<HTMLInputElement>(null)
+  const list = useRef<HTMLDivElement>(null)
+  const results = filterProjects(projects, snapshots, search)
+  const current =
+    results.find((p) => p.id === selected) ?? results.find((p) => p.id === preview) ?? results[0]
+  const active = results.find((p) => p.id === cursor) ?? current
+  const empty = !loading && !failed && !projects.length
+  const ids = results.map((p) => p.id).join(',')
+  const duplicates = new Set<string>()
+  const names = new Set<string>()
+  for (const { name } of projects) {
+    const normalized = name.normalize('NFC')
+    if (names.has(normalized)) duplicates.add(normalized)
+    names.add(normalized)
+  }
+  useEffect(() => {
+    if (!selected && current) select(current.id)
+  }, [selected, current, select])
+  useEffect(() => {
+    const container = list.current
+    if (!container || typeof IntersectionObserver === 'undefined') return
+    const visible = new Set<string>()
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          const id = entry.target.id.slice(4)
+          if (entry.isIntersecting) visible.add(id)
+          else visible.delete(id)
+        }
+        prioritize(current?.id ?? null, Array.from(visible).slice(0, 1000))
+      },
+      { root: container },
+    )
+    for (const row of container.children) observer.observe(row)
+    if (!container.childElementCount) prioritize(null, [])
+    return () => observer.disconnect()
+  }, [ids, current?.id, prioritize])
+  useEffect(() => {
+    if (
+      !active ||
+      (document.activeElement !== input.current && document.activeElement !== list.current)
+    )
+      return
+    document.getElementById('row-' + active.id)?.scrollIntoView?.({ block: 'nearest' })
+  }, [active?.id, ids, showDetail])
+  const [focusProject, setFocusProject] = useState<string>()
+  useEffect(() => {
+    if (!current || focusProject !== current.id) return
+    document.querySelector<HTMLElement>('.detail h2')?.focus()
+    document.getElementById('row-' + current.id)?.scrollIntoView?.({ block: 'nearest' })
+    setFocusProject(undefined)
+  }, [focusProject, current])
+  function choose(id: string) {
+    setCursor(id)
+    select(id)
+    setShowDetail(true)
+    if (window.matchMedia?.('(max-width: 554px)').matches) setFocusProject(id)
+  }
+  function change(value: string) {
+    setFocusProject(undefined)
+    setSearch(value)
+    const first = value ? filterProjects(projects, snapshots, value)[0]?.id : undefined
+    setPreview(first)
+    setCursor(first)
+  }
+  function key(event: KeyboardEvent) {
+    if (event.nativeEvent.isComposing || event.keyCode === 229) return
+    if (event.key === 'Escape') {
+      event.preventDefault()
+      change('')
+      input.current?.focus()
+    } else if (active && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
+      event.preventDefault()
+      const index = results.indexOf(active) + (event.key === 'ArrowDown' ? 1 : -1)
+      const id = results[Math.max(0, Math.min(index, results.length - 1))].id
+      setCursor(id)
+    } else if (active && event.key === 'Enter') {
+      event.preventDefault()
+      choose(active.id)
+    }
+  }
+  const selectedState = current && snapshots.get(current.id)
+  const label = stateLabel(selectedState)
+  return (
+    <main className={showDetail && current ? 'show-detail' : ''}>
+      <header className="flex items-center gap-4">
+        <Brand />
+        <span className="workspace">기본 작업 공간</span>
+      </header>
+      <div className={empty ? 'welcome' : 'register'}>
+        {empty && (
+          <>
+            <svg width="56" height="56" viewBox="0 0 48 48" aria-hidden="true">
+              <path d="M4 36V12Q4 9 7 9H19L24 14H41Q44 14 44 17V36Q44 39 41 39H7Q4 39 4 36Z" />
+              <path d="M24 21V32M18.5 26.5H29.5" />
+            </svg>
+            <h2>첫 프로젝트를 등록하세요</h2>
+            <p>Git 작업 폴더를 선택하면 브랜치와 변경 내역을 확인할 수 있습니다.</p>
+          </>
+        )}
+        {!loading && (
+          <Registration
+            empty={empty}
+            onSelect={(id) => {
+              change('')
+              choose(id)
+              reload()
+              setFocusProject(id)
+            }}
+          />
+        )}
+      </div>
+      {loading && (
+        <p className="center" role="status">
+          프로젝트를 불러오는 중입니다.
+        </p>
+      )}
+      {failed && (
+        <div role="alert" className="failure">
+          목록을 불러오지 못했습니다.{' '}
+          <Button variant="secondary" onClick={reload}>
+            다시 시도
+          </Button>
+        </div>
+      )}
+      {projects.length > 0 && (
+        <div className="panes">
+          <aside>
+            <h2>
+              프로젝트 <span>{projects.length}</span>
+            </h2>
+            <div className="search">
+              <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+                <circle cx="7" cy="7" r="5" />
+                <path d="M11 11L15 15" />
+              </svg>
+              <input
+                data-slot="input"
+                ref={input}
+                type="search"
+                placeholder="프로젝트 검색"
+                aria-label="프로젝트 검색"
+                value={search}
+                onChange={(e) => change(e.target.value)}
+                onKeyDown={key}
+                aria-controls="results"
+                aria-activedescendant={active ? 'row-' + active.id : undefined}
+              />
+              {search && (
+                <button
+                  type="button"
+                  aria-label="검색 초기화"
+                  title="검색 초기화"
+                  onClick={() => {
+                    change('')
+                    input.current?.focus()
+                  }}
+                >
+                  ×
+                </button>
+              )}
+            </div>
+            <div
+              role="listbox"
+              aria-label="프로젝트 목록"
+              id="results"
+              tabIndex={0}
+              ref={list}
+              onKeyDown={key}
+              aria-activedescendant={active ? 'row-' + active.id : undefined}
+            >
+              {results.map((project) => {
+                const snapshot = snapshots.get(project.id)
+                const status = snapshot?.status
+                const state = stateLabel(snapshot)
+                return (
+                  <div
+                    role="option"
+                    id={'row-' + project.id}
+                    key={project.id}
+                    aria-selected={current?.id === project.id}
+                    data-active={active?.id === project.id}
+                    onClick={() => {
+                      list.current?.focus({ preventScroll: true })
+                      choose(project.id)
+                    }}
+                  >
+                    <div className="flex justify-between items-center gap-2">
+                      <strong className="truncate">{project.name}</strong>
+                      {status && (
+                        <span className="shrink-0 numbers">
+                          <span className={status.changes.total ? 'changed' : ''}>
+                            변경 {status.changes.total}
+                          </span>
+                          <span
+                            className="ahead"
+                            aria-label={'미전송 ' + (status.ahead ?? '비교 불가')}
+                          >
+                            ↑ {status.ahead ?? '–'}
+                          </span>
+                        </span>
+                      )}
+                    </div>
+                    {duplicates.has(project.name.normalize('NFC')) && (
+                      <div className="mono parent">{parentPath(project.path)}</div>
+                    )}
+                    <div className="flex justify-between items-center gap-2 muted">
+                      {status && <span className="mono truncate">{branch(status)}</span>}
+                      {state ? (
+                        <span className={snapshot?.error ? 'error' : ''}>{state}</span>
+                      ) : (
+                        status?.lastCommit && (
+                          <time aria-label={dateLabel(status.lastCommit.time)}>
+                            {activity(status.lastCommit.time)}
+                          </time>
+                        )
+                      )}
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+            {!results.length && (
+              <p role="status" className="no-results">
+                검색 결과가 없습니다
+              </p>
+            )}
+          </aside>
+          {current ? (
+            <GitSummary
+              project={current}
+              snapshot={selectedState}
+              refresh={() => refresh(current.id)}
+              back={() => {
+                setShowDetail(false)
+                requestAnimationFrame(() => input.current?.focus())
+              }}
+            />
+          ) : (
+            <p className="placeholder">다른 프로젝트 이름을 입력하거나 검색을 초기화하세요.</p>
+          )}
+        </div>
+      )}
+      <footer className="flex items-center justify-between gap-2">
+        <span>프로젝트 {results.length}개</span>
+        {current && (
+          <span className="truncate">
+            {label ||
+              (selectedState?.updatedAt != null
+                ? '마지막 확인 ' + dateLabel(selectedState.updatedAt)
+                : '')}
+          </span>
+        )}
+      </footer>
+    </main>
+  )
+}

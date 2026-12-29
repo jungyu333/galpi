@@ -1,3 +1,4 @@
+import tailwindcss from '@tailwindcss/vite'
 import { defineConfig } from 'electron-vite'
 import react from '@vitejs/plugin-react'
 
@@ -24,6 +25,7 @@ export default defineConfig(({ command, mode }) => {
       server: { host: '127.0.0.1', port: 5173, strictPort: true },
       plugins: [
         react(),
+        tailwindcss(),
         {
           name: 'galpi-content-security-policy',
           transformIndexHtml() {

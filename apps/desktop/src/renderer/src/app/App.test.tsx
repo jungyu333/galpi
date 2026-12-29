@@ -1,23 +1,147 @@
 // @vitest-environment jsdom
-
-import { cleanup, render, screen, within } from '@testing-library/react'
-import { afterEach, expect, test } from 'vitest'
+import { cleanup, render, screen, fireEvent, within } from '@testing-library/react'
+import { afterEach, expect, test, vi } from 'vitest'
 import { App } from './App'
 
-afterEach(cleanup)
-
-test('renders the Galpi wordmark with a Korean accessible name', () => {
+const projects = ['가', '나'].map((id) => ({
+  id,
+  name: '모아',
+  workspaceId: 'default',
+  path: '/작업/' + id + '/모아',
+}))
+function mount(items = projects) {
+  const subscribe = () => () => {}
+  vi.stubGlobal('scrollTo', vi.fn())
+  vi.stubGlobal('galpi', {
+    projects: { list: async () => ({ kind: 'list', projects: items }), onChanged: subscribe },
+    status: {
+      onChanged: subscribe,
+      prioritize: async () => ({ kind: 'ok' }),
+      get: async (id: string) => ({
+        kind: 'snapshot',
+        snapshot: {
+          id,
+          status: null,
+          updatedAt: null,
+          refreshing: false,
+          error: id === '가' ? 'DENIED' : 'MISSING',
+        },
+      }),
+    },
+  })
   render(<App />)
-
-  const main = screen.getByRole('main')
-  const heading = within(main).getByRole('heading', { level: 1, name: '갈피' })
-
-  expect(heading.textContent).toBe('Galpi')
+}
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
+test('keeps the Korean wordmark and offers the first registration', async () => {
+  mount([])
+  const main = await screen.findByRole('main')
+  expect(within(main).getByRole('heading', { level: 1, name: '갈피' }).textContent).toBe('Galpi')
+  expect(await screen.findByRole('button', { name: '프로젝트 추가' })).toBeTruthy()
+  expect(screen.queryByRole('link')).toBeNull()
+})
+test('distinguishes worktrees, respects IME composition and clears empty results', async () => {
+  mount()
+  const input = await screen.findByRole('searchbox')
+  const rows = await screen.findAllByRole('option')
+  expect(rows[0].textContent).toContain('가')
+  expect(rows[1].textContent).toContain('나')
+  expect(await screen.findByText('/작업/가/모아')).toBeTruthy()
+  fireEvent.keyDown(input, { key: 'ArrowDown', isComposing: true })
+  fireEvent.keyDown(input, { key: 'Enter', isComposing: true })
+  expect(rows[0].getAttribute('aria-selected')).toBe('true')
+  fireEvent.keyDown(input, { key: 'ArrowDown' })
+  fireEvent.keyDown(input, { key: 'Enter' })
+  expect(await screen.findByText('/작업/나/모아')).toBeTruthy()
+  fireEvent.change(input, { target: { value: '없음' } })
+  expect(screen.queryByRole('option')).toBeNull()
+  expect(screen.queryByText('/작업/나/모아')).toBeNull()
+  fireEvent.keyDown(input, { key: 'Escape', isComposing: true })
+  expect(screen.queryByRole('option')).toBeNull()
+  fireEvent.keyDown(input, { key: 'Escape' })
+  expect(await screen.findByText('/작업/나/모아')).toBeTruthy()
 })
 
-test('renders a static window', () => {
-  render(<App />)
+test('shows parent folders for visually identical NFC and NFD names', async () => {
+  mount(
+    projects.map((project, i) => ({
+      ...project,
+      name: i ? project.name.normalize('NFD') : project.name,
+    })),
+  )
+  const rows = await screen.findAllByRole('option')
+  expect(rows[0].textContent).toContain('/작업/가')
+  expect(rows[1].textContent).toContain('/작업/나')
+})
 
-  expect(screen.queryByRole('button')).toBeNull()
-  expect(screen.queryByRole('link')).toBeNull()
+test('holds a filtered preview through a reorder until Escape or explicit selection', async () => {
+  const other = { ...projects[0], name: '다른 프로젝트', path: '/먼저', id: 'other' }
+  mount([other, ...projects])
+  let notify!: (id: string) => void
+  window.galpi.status.onChanged = (listener) => {
+    notify = listener
+    return () => {}
+  }
+  const input = await screen.findByRole('searchbox')
+  await screen.findByText('/먼저')
+  fireEvent.change(input, { target: { value: '모아' } })
+  await screen.findByText('/작업/가/모아')
+  window.galpi.status.get = async (id) => ({
+    kind: 'snapshot',
+    snapshot: {
+      id,
+      refreshing: false,
+      updatedAt: 5,
+      error: null,
+      status: {
+        branch: 'main',
+        detached: false,
+        unborn: false,
+        operation: null,
+        ahead: 0,
+        changes: { added: 0, modified: 0, deleted: 0, conflicted: 0, total: 0 },
+        lastCommit: { title: 'new', time: 4 },
+      },
+    },
+  })
+  notify('나')
+  await screen.findByText('main', { selector: '[role=option] span' })
+  expect(screen.getAllByRole('option')[0].textContent).toContain('/작업/나')
+  expect(screen.getByText('/작업/가/모아')).toBeTruthy()
+  fireEvent.keyDown(input, { key: 'Escape' })
+  await screen.findByText('/먼저')
+  fireEvent.change(input, { target: { value: '모아' } })
+  fireEvent.keyDown(input, { key: 'Enter' })
+  await screen.findByText('/작업/나/모아')
+  fireEvent.keyDown(input, { key: 'Escape' })
+  await screen.findByText('/작업/나/모아')
+})
+
+test('reveals the previously selected row on clearing a filter in a long list', async () => {
+  mount(
+    Array.from({ length: 50 }, (_, i) => ({
+      ...projects[0],
+      name: 'project ' + i,
+      id: String(i),
+      path: '/test/' + i,
+    })),
+  )
+  const input = await screen.findByRole('searchbox')
+  const rows = await screen.findAllByRole('option')
+  fireEvent.click(rows[49])
+  await screen.findByText('/test/49')
+  input.focus()
+  fireEvent.change(input, { target: { value: 'project 1' } })
+  const reveal = vi.fn()
+  const descriptor = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollIntoView')
+  Object.defineProperty(Element.prototype, 'scrollIntoView', { configurable: true, value: reveal })
+  try {
+    fireEvent.keyDown(input, { key: 'Escape' })
+    expect(reveal.mock.contexts.at(-1) === screen.getAllByRole('option')[49]).toBe(true)
+  } finally {
+    if (descriptor) Object.defineProperty(Element.prototype, 'scrollIntoView', descriptor)
+    else Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
+  }
 })

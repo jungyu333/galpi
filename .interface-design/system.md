@@ -6,3 +6,5 @@
 2. [화면 명세](../docs/design/screens.md)와 [컴포넌트](../docs/design/components.md)에서 첫 등록, 목록과 상세, 빠른 전환, 갈피 입력의 공통 패턴을 찾는다. 예시 데이터는 가상으로 구성한다.
 3. [상호작용](../docs/design/interactions.md)과 [테스트 전략](../docs/architecture/testing.md)에 따라 긴 한글, 조회 실패, 키보드 복귀와 두 테마의 초점을 확인한다.
 4. [디자인 스킬](../docs/harness/design-skills.md)의 제안은 기존 결정을 기준으로 평가한다. 구현 후 토큰과 컴포넌트 위치를 연결하고 변경 이유와 검증 근거를 해당 문서에 남긴다.
+
+M1-3은 `apps/desktop/src/renderer/src/app/styles.css`에 Deep Teal 의미 토큰과 다크·라이트 팔레트를 적용하고, `pages/projects`에서 등록, 목록·검색과 Git 요약을 구성한다. 공유 버튼은 `shared/ui/Button.tsx`에 있다. 숨김 Electron 실제 UI 시나리오와 폭·테마 검사를 통과했다. 실제 OS의 한국어 IME와 보조 기술 검증은 남아 있다.

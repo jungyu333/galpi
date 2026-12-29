@@ -1,12 +1,44 @@
-export function App() {
+import { useState } from 'react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRouter,
+  RouterProvider,
+} from '@tanstack/react-router'
+import { Projects } from '../pages/projects/Projects'
+
+const root = createRootRoute({
+  validateSearch: (search): { project?: string } => ({
+    project: typeof search.project === 'string' ? search.project : undefined,
+  }),
+  component: Workspace,
+})
+function Workspace() {
+  const { project } = root.useSearch()
+  const navigate = root.useNavigate()
   return (
-    <main className="main-window">
-      <h1 className="wordmark" aria-label="갈피">
-        <span className="bookmark" aria-hidden="true" />
-        <span lang="en">
-          Gal<span className="wordmark-accent">pi</span>
-        </span>
-      </h1>
-    </main>
+    <Projects
+      selected={project}
+      select={(id) => void navigate({ search: { project: id }, replace: true })}
+    />
+  )
+}
+
+export function App() {
+  const [client] = useState(
+    () =>
+      new QueryClient({
+        defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } },
+      }),
+  )
+  // Keep the document URL fixed for Main's sender validation.
+  const [router] = useState(() =>
+    createRouter({ routeTree: root, history: createMemoryHistory({ initialEntries: ['/'] }) }),
+  )
+  return (
+    <QueryClientProvider client={client}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>
   )
 }
