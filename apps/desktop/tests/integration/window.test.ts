@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { _electron as electron, type ElectronApplication } from 'playwright'
 import { expect, test } from 'vitest'
+import type {} from '../../src/renderer/src/shared/api/api'
 
 test('isolates concurrent windows and exposes no system bridge', async () => {
   const root = await mkdtemp(join(tmpdir(), 'galpi integration-'))
@@ -26,6 +27,9 @@ test('isolates concurrent windows and exposes no system bridge', async () => {
       logs: app.getPath('logs'),
     }))
     expect(paths.name).toBe('Galpi Test')
+    expect(
+      await desktop.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isVisible()),
+    ).toBe(process.env.GALPI_SHOW_TEST_WINDOW === '1')
     expect(await realpath(join(paths.data, '..'))).toBe(await realpath(root))
     expect(await realpath(paths.session)).toBe(await realpath(join(paths.data, 'session')))
     expect(await realpath(paths.logs)).toBe(await realpath(join(paths.data, 'logs')))
@@ -53,6 +57,21 @@ test('isolates concurrent windows and exposes no system bridge', async () => {
     const second = await launch()
     expect(first.data).not.toBe(second.data)
     const page = first.page
+    expect(await page.evaluate(() => Object.keys(window.galpi.projects).sort())).toEqual([
+      'cancel',
+      'confirm',
+      'list',
+      'onChanged',
+      'register',
+    ])
+    expect(await page.evaluate(() => window.galpi.projects.list())).toEqual({
+      kind: 'list',
+      projects: [],
+    })
+    expect(await page.evaluate(() => window.galpi.projects.confirm('invalid'))).toEqual({
+      kind: 'error',
+      code: 'INVALID_REQUEST',
+    })
     expect(
       await page.evaluate(() =>
         ['require', 'process', 'electron', 'api'].filter((key) => key in window),

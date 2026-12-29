@@ -2,7 +2,7 @@
 
 갈피는 Windows와 macOS에서 여러 Git 프로젝트를 오가는 개발자를 위한 로컬 데스크톱 앱이다. **다음에 할 일과 Git 상태를 한눈에 확인하고, 쓰던 에디터나 터미널로 정확한 작업 폴더를 여는 것**이 첫 목표다. 이전 IDE 창과 AI 대화가 닫혀 있어도 이 흐름을 쓸 수 있도록 설계한다.
 
-현재는 기본 창과 로컬 SQLite 저장소가 있고, 처음 실행하면 프로필·기본 작업 공간·설정을 만든다(FR-14). 다음에 구현할 흐름은 [로드맵](progress.md), 개인 실사용 MVP와 전체 P1의 차이는 [요구사항](requirements.md#6-만드는-순서)에서 확인할 수 있다.
+처음 실행하면 로컬 SQLite에 프로필·기본 작업 공간·설정을 만든다(FR-14). 작업 트리 등록과 목록 조회를 위한 내부 API까지 구현했다. 현재 기본 창에서 등록을 시작하는 화면은 아직 없다. 다음에 구현할 흐름은 [로드맵](progress.md), 개인 실사용 MVP와 전체 P1의 차이는 [요구사항](requirements.md#6-만드는-순서)에서 확인할 수 있다.
 
 [디자인 시스템 v1.0](design/design-system.md)은 Deep Teal·Dark·기본 밀도를 기준으로 한다. [화면 명세와 예시](design/screens.md)에서 첫 등록부터 작업 재개까지의 흐름과 향후 AI 연동 범위를 구분해 볼 수 있다.
 
@@ -37,7 +37,7 @@
 
 ## 기술 선택과 재검토 기준
 
-Electron, React, TypeScript로 시작한다. 현재 앱에는 기본 창만 있다. 제품 UI와 `apps/desktop/src/renderer/src/shared/api/api.ts` 경유 요청 경로는 아직 구현해야 한다. SQLite 마이그레이션은 순서가 있는 SQL 파일로 관리한다. [ADR 0001](adr/0001-foundation.md)에 선택 근거를 기록했다.
+Electron, React, TypeScript로 시작한다. 현재 앱에는 기본 창만 있다. 프로젝트 요청은 `apps/desktop/src/renderer/src/shared/api/api.ts`를 거쳐 Main이 검증한다. SQLite 마이그레이션은 순서가 있는 SQL 파일로 관리한다. [ADR 0001](adr/0001-foundation.md)에 선택 근거를 기록했다.
 
 첫 빌드부터 메모리를 측정하고 빠른 팝업은 구현한 첫 빌드부터 표시 시간을 기록한다. 계산 병목이 확인되면 해당 작업부터 Rust로 옮길지 검토한다. 최적화 후에도 상주 메모리가 부담스러우면 Tauri 전환을 검토한다. 전환을 위한 별도 추상화는 미리 만들지 않는다.
 

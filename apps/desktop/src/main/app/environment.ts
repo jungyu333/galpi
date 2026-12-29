@@ -7,6 +7,10 @@ import { z } from 'zod'
 const modeSchema = z.enum(['development', 'test', 'production'])
 const applicationId = 'io.github.jungyu333.galpi'
 
+export function shouldShowWindow(mode: string, showTestWindow: string | undefined) {
+  return mode !== 'test' || showTestWindow === '1'
+}
+
 export function resolveEnvironment(mode: string, appData: string, temp = tmpdir()) {
   switch (modeSchema.parse(mode)) {
     case 'test':
