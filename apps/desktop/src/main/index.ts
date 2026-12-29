@@ -18,7 +18,10 @@ import { installStatus } from './electron/status'
 import { statusChannels } from '../shared/channels'
 import { createStatusService } from './modules/status/service'
 import { installProjects } from './electron/projects'
+import { createWindowManager } from './electron/window'
 import devIcon from './electron/dev-icon.png?asset'
+import blackTrayIcon from './electron/tray-black.png?asset'
+import whiteTrayIcon from './electron/tray-white.png?asset'
 
 const mode = import.meta.env.MODE
 const showWindow = shouldShowWindow(mode, process.env.GALPI_SHOW_TEST_WINDOW)
@@ -74,7 +77,7 @@ function createMainWindow(title: string): BrowserWindow {
     void window.loadURL(rendererUrl).catch(() => {
       if (!window.isDestroyed()) {
         console.error('Galpi could not restore the main window.')
-        window.close()
+        app.quit()
       }
     })
   })
@@ -117,16 +120,9 @@ async function start(): Promise<void> {
     return
   }
 
-  app.on('second-instance', () => {
-    const [window] = BrowserWindow.getAllWindows()
-    if (showWindow && window && !window.isDestroyed()) {
-      if (window.isMinimized()) {
-        window.restore()
-      }
-      window.show()
-      window.focus()
-    }
-  })
+  const windows = createWindowManager(showWindow)
+  app.on('second-instance', windows.activate)
+  app.on('activate', windows.activate)
   app.on('window-all-closed', () => app.quit())
 
   await app.whenReady()
@@ -158,6 +154,7 @@ async function start(): Promise<void> {
     event.preventDefault()
     if (shuttingDown) return
     shuttingDown = true
+    windows.dispose()
     git.close()
     void storage
       .then(
@@ -200,6 +197,7 @@ async function start(): Promise<void> {
   const registered = await repository.list()
   if (shuttingDown) return
   const window = createMainWindow(environment.name)
+  windows.attach(window, environment.name, blackTrayIcon, whiteTrayIcon)
   // Test builds must never start a real editor or terminal.
   const launcher = createLauncher(
     createLaunchRepository(database.client),
