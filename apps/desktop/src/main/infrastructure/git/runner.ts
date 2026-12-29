@@ -30,6 +30,8 @@ export function createGitRunner() {
           {
             shell: false,
             windowsHide: true,
+            // Bound memory across concurrent reads while allowing large status and index output.
+            maxBuffer: 8 * 1024 * 1024,
             timeout: 5000,
             killSignal: 'SIGKILL',
             signal: controller.signal,
@@ -37,7 +39,7 @@ export function createGitRunner() {
               ...env,
               LC_ALL: 'C',
               GIT_TERMINAL_PROMPT: '0',
-              // Keep repository discovery and config isolation specific to registration.
+              // Registration and status reads share bounded discovery and config isolation.
               ...(ceiling && {
                 GIT_CEILING_DIRECTORIES: ceiling,
                 GIT_CONFIG_NOSYSTEM: '1',

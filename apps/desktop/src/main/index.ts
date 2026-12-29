@@ -6,6 +6,9 @@ import { openDatabase } from './infrastructure/database'
 import { createGitExecutor } from './infrastructure/git'
 import { createProjectService } from './modules/projects/service'
 import { createProjectRepository } from './modules/projects/repository'
+import { installStatus } from './electron/status'
+import { statusChannels } from '../shared/channels'
+import { createStatusService } from './modules/status/service'
 import { installProjects } from './electron/projects'
 import devIcon from './electron/dev-icon.png?asset'
 
@@ -181,12 +184,28 @@ async function start(): Promise<void> {
     throw new Error('Local storage initialization failed')
   }
   if (shuttingDown) return
+  const repository = createProjectRepository(database.client)
+  const registered = await repository.list()
+  if (shuttingDown) return
   const window = createMainWindow(environment.name)
+  const statuses = createStatusService(git.readStatus, (id) => {
+    if (window.isDestroyed()) return
+    const contents = window.webContents
+    if (!contents.isDestroyed() && contents.getURL() === rendererUrl) {
+      contents.send(statusChannels.changed, id)
+    }
+  })
+  statuses.sync(registered)
+  const disposeStatus = installStatus(window, rendererUrl, statuses)
+  app.once('before-quit', () => {
+    disposeStatus()
+    statuses.close()
+  })
   // Registration reports unavailable Git without blocking access to saved projects.
   void git.checkVersion().then((available) => {
     if (!available && !shuttingDown) console.warn('Local Git is unavailable.')
   })
-  const projects = createProjectService(createProjectRepository(database.client), git.inspect)
+  const projects = createProjectService(repository, git.inspect, statuses.register)
   app.once('before-quit', installProjects(window, rendererUrl, projects))
   if (isDevelopment) {
     await window.loadURL(rendererUrl)

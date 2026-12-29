@@ -1,5 +1,6 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
-import { channels } from '../shared/channels'
+import type { StatusApi } from '../shared/status'
+import { channels, statusChannels } from '../shared/channels'
 import type { ProjectApi } from '../shared/projects'
 
 const projects: ProjectApi = {
@@ -16,4 +17,17 @@ const projects: ProjectApi = {
   },
 }
 
-contextBridge.exposeInMainWorld('galpi', { projects })
+const status: StatusApi = {
+  get: (...args) => ipcRenderer.invoke(statusChannels.get, ...args),
+  refresh: (...args) => ipcRenderer.invoke(statusChannels.refresh, ...args),
+  prioritize: (...args) => ipcRenderer.invoke(statusChannels.prioritize, ...args),
+  onChanged(listener) {
+    const receive = (_event: IpcRendererEvent, id: string) => listener(id)
+    ipcRenderer.on(statusChannels.changed, receive)
+    return () => {
+      ipcRenderer.off(statusChannels.changed, receive)
+    }
+  },
+}
+
+contextBridge.exposeInMainWorld('galpi', { projects, status })
