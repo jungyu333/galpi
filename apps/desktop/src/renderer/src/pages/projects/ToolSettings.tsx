@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useRef } from 'react'
+import { useId, useLayoutEffect, useRef, useState } from 'react'
 import {
   toolKinds,
   toolLabels,
@@ -7,6 +7,7 @@ import {
   type ToolKind,
 } from '../../../../shared/launcher'
 import { Button } from '../../shared/ui/Button'
+import { ShortcutSettings } from './ShortcutSettings'
 
 export const kindLabels: Record<ToolKind, string> = { editor: '에디터', terminal: '터미널' }
 const pendingLabels = {
@@ -34,6 +35,7 @@ export function ToolSettings({
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const closeButton = useRef<HTMLButtonElement>(null)
+  const [savingShortcut, setSavingShortcut] = useState(false)
   const title = useId()
   useLayoutEffect(() => {
     const modal = dialog.current!
@@ -51,7 +53,7 @@ export function ToolSettings({
       className="tool-settings"
       onCancel={(event) => {
         event.preventDefault()
-        close()
+        if (!savingShortcut) close()
       }}
     >
       <h2 id={title}>환경 설정</h2>
@@ -91,6 +93,7 @@ export function ToolSettings({
         })}
       </div>
       <p>외부 앱은 인터넷에 연결할 수 있습니다.</p>
+      <ShortcutSettings saving={savingShortcut} setSaving={setSavingShortcut} />
       {busy && <p role="status">{pendingLabels[busy]}</p>}
       {error && (
         <p role="alert" className="error">
@@ -105,7 +108,12 @@ export function ToolSettings({
         >
           설치된 도구 다시 찾기
         </Button>
-        <Button ref={closeButton} variant="secondary" onClick={close}>
+        <Button
+          ref={closeButton}
+          variant="secondary"
+          aria-disabled={savingShortcut}
+          onClick={savingShortcut ? undefined : close}
+        >
           닫기
         </Button>
       </div>

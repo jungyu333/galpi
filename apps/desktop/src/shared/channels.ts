@@ -27,3 +27,8 @@ export const noteChannels = {
   setPinned: 'notes:setPinned',
   changed: 'notes:changed',
 } as const
+
+export const shortcutChannels = {
+  read: 'shortcuts:read',
+  save: 'shortcuts:save',
+} as const

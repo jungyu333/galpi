@@ -106,8 +106,57 @@ test('isolates concurrent windows and exposes no system bridge', async () => {
       'launcher',
       'notes',
       'projects',
+      'shortcuts',
       'status',
     ])
+    expect(await page.evaluate(() => Object.keys(window.galpi.shortcuts).sort())).toEqual([
+      'read',
+      'save',
+    ])
+    const disabled = {
+      mode: 'disabled',
+      platform: process.platform,
+      active: [],
+      conflicts: [],
+    }
+    const initialShortcuts = await page.evaluate(() => window.galpi.shortcuts.read())
+    const modifier = process.platform === 'darwin' ? 'Command' : 'Control'
+    expect(initialShortcuts).toEqual({
+      kind: 'ok',
+      settings: { ...disabled, quickPopup: modifier + '+Shift+K', note: modifier + '+Shift+J' },
+    })
+    const otherShortcuts = await second.page.evaluate(() => window.galpi.shortcuts.read())
+    const savedShortcuts = await page.evaluate(async () => {
+      const shortcuts = window.galpi.shortcuts
+      await shortcuts.save('note', null)
+      return shortcuts.save('quickPopup', 'Control+Alt+P')
+    })
+    expect(savedShortcuts).toEqual({
+      kind: 'ok',
+      settings: { ...disabled, quickPopup: 'Control+Alt+P', note: null },
+    })
+    const rejected = await page.evaluate(async () => {
+      const shortcuts = window.galpi.shortcuts
+      return [
+        await Reflect.apply(shortcuts.save, shortcuts, ['unknown', 'Control+Alt+N']),
+        await shortcuts.save('note', 'Control+Alt+P'),
+        await shortcuts.save('note', 'Control+Alt+P+N'),
+        await Reflect.apply(shortcuts.read, shortcuts, ['extra']),
+      ]
+    })
+    expect(rejected).toEqual([
+      { kind: 'error', code: 'INVALID_REQUEST' },
+      { kind: 'error', code: 'DUPLICATE' },
+      { kind: 'error', code: 'INVALID_REQUEST' },
+      { kind: 'error', code: 'INVALID_REQUEST' },
+    ])
+    expect(await page.evaluate(() => window.galpi.shortcuts.read())).toEqual(savedShortcuts)
+    expect(await second.page.evaluate(() => window.galpi.shortcuts.read())).toEqual(otherShortcuts)
+    expect(
+      await running[0].evaluate(({ globalShortcut }) =>
+        globalShortcut.isRegistered('Control+Alt+P'),
+      ),
+    ).toBe(false)
     expect(await page.evaluate(() => Object.keys(window.galpi.launcher).sort())).toEqual([
       'launchProject',
       'launchSettings',

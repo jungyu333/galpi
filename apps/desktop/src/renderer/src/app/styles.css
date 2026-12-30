@@ -542,6 +542,45 @@ dialog code {
 .tool-settings p.error {
   color: var(--danger);
 }
+.shortcut-settings {
+  border-top: 1px solid var(--divider);
+  margin-top: 16px;
+  padding-top: 16px;
+}
+.shortcut-settings p {
+  font-size: 13px;
+}
+.shortcut-settings > button {
+  margin-top: 8px;
+}
+.shortcut-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 100px) auto;
+  align-items: end;
+  gap: 4px 8px;
+}
+.shortcut-row select {
+  min-width: 0;
+}
+.shortcut-row > span {
+  grid-column: 1 / -1;
+}
+.shortcut-row > span:not(:first-child) {
+  color: var(--muted);
+  font-size: 13px;
+}
+.shortcut-row > span.error {
+  color: var(--danger);
+}
+@media (max-width: 380px) {
+  .shortcut-row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 95px);
+  }
+  .shortcut-row button {
+    grid-column: 1 / -1;
+    justify-self: end;
+  }
+}
 .detail .stats {
   margin: 8px 0 0;
   padding: 12px 16px;

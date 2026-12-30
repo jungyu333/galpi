@@ -1,7 +1,14 @@
+import type { ShortcutApi } from '../shared/shortcuts'
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 import type { NoteApi } from '../shared/notes'
 import type { StatusApi } from '../shared/status'
-import { channels, noteChannels, statusChannels, launchChannels } from '../shared/channels'
+import {
+  channels,
+  noteChannels,
+  statusChannels,
+  launchChannels,
+  shortcutChannels,
+} from '../shared/channels'
 import type { LauncherApi } from '../shared/launcher'
 import type { ProjectApi } from '../shared/projects'
 
@@ -51,4 +58,8 @@ const launcher: LauncherApi = {
   saveTool: (...args) => ipcRenderer.invoke(launchChannels.saveTool, ...args),
   launchProject: (...args) => ipcRenderer.invoke(launchChannels.launchProject, ...args),
 }
-contextBridge.exposeInMainWorld('galpi', { projects, status, notes, launcher })
+const shortcuts: ShortcutApi = {
+  read: (...args) => ipcRenderer.invoke(shortcutChannels.read, ...args),
+  save: (...args) => ipcRenderer.invoke(shortcutChannels.save, ...args),
+}
+contextBridge.exposeInMainWorld('galpi', { projects, status, notes, launcher, shortcuts })
