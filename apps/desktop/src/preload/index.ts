@@ -1,3 +1,4 @@
+import type { CaptureApi } from '../shared/capture'
 import type { PopupApi } from '../shared/popup'
 import type { ToolKind } from '../shared/launcher'
 import type { ShortcutApi } from '../shared/shortcuts'
@@ -5,6 +6,7 @@ import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 import type { NoteApi } from '../shared/notes'
 import type { StatusApi } from '../shared/status'
 import {
+  captureChannels,
   popupChannels,
   channels,
   noteChannels,
@@ -86,4 +88,26 @@ const popup: PopupApi = {
     }
   },
 }
-contextBridge.exposeInMainWorld('galpi', { popup, projects, status, notes, launcher, shortcuts })
+const capture: CaptureApi = {
+  isCapture: process.argv.includes('--galpi-capture'),
+  open: (...args) => ipcRenderer.invoke(captureChannels.open, ...args),
+  cancel: (...args) => ipcRenderer.invoke(captureChannels.cancel, ...args),
+  save: (...args) => ipcRenderer.invoke(captureChannels.save, ...args),
+  onActive(listener) {
+    const receive = (_event: IpcRendererEvent, active: boolean) => listener(active)
+    ipcRenderer.on(captureChannels.active, receive)
+    if (capture.isCapture) void ipcRenderer.invoke(captureChannels.ready).catch(() => {})
+    return () => {
+      ipcRenderer.off(captureChannels.active, receive)
+    }
+  },
+}
+contextBridge.exposeInMainWorld('galpi', {
+  capture,
+  popup,
+  projects,
+  status,
+  notes,
+  launcher,
+  shortcuts,
+})

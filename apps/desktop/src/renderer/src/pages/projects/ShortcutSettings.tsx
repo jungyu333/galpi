@@ -110,6 +110,7 @@ export function ShortcutSettings({
           ) : (
             <p>
               빠른 팝업에서 Enter로 에디터, Shift+Enter로 터미널, Alt+Enter로 대시보드를 엽니다.
+              갈피 꽂기에서 Enter로 저장하고 Esc로 취소합니다.
             </p>
           )}
           <div className="tool-options">
@@ -183,13 +184,7 @@ export function ShortcutSettings({
                   ) : (
                     settings.mode === 'production' &&
                     settings[action] && (
-                      <span>
-                        {settings.active.includes(action)
-                          ? '등록됨'
-                          : action === 'note'
-                            ? '기능 준비 중 · 미등록'
-                            : '미등록'}
-                      </span>
+                      <span>{settings.active.includes(action) ? '등록됨' : '미등록'}</span>
                     )
                   )}
                 </div>

@@ -14,8 +14,10 @@ function mount(items = projects) {
   const subscribe = () => () => {}
   let onDashboard!: (id: string) => void
   const open = vi.fn().mockResolvedValue(undefined)
+  const openCapture = vi.fn().mockResolvedValue(undefined)
   vi.stubGlobal('scrollTo', vi.fn())
   vi.stubGlobal('galpi', {
+    capture: { isCapture: false, open: openCapture },
     popup: {
       isPopup: false,
       open,
@@ -42,7 +44,7 @@ function mount(items = projects) {
     },
   })
   render(<App />)
-  return { open, dashboard: (id: string) => act(() => onDashboard(id)) }
+  return { open, openCapture, dashboard: (id: string) => act(() => onDashboard(id)) }
 }
 afterEach(() => {
   cleanup()
@@ -54,6 +56,17 @@ test('keeps the Korean wordmark and offers the first registration', async () => 
   expect(within(main).getByRole('heading', { level: 1, name: '갈피' }).textContent).toBe('Galpi')
   expect(await screen.findByRole('button', { name: '프로젝트 추가' })).toBeTruthy()
   expect(screen.queryByRole('link')).toBeNull()
+})
+
+test('opens capture from the workspace and reports a launch failure', async () => {
+  const { openCapture } = mount()
+  openCapture.mockRejectedValueOnce(new Error('Unavailable'))
+  const capture = await screen.findByRole('button', { name: '빠른 갈피 꽂기' })
+  fireEvent.click(capture)
+  expect((await screen.findByRole('alert')).textContent).toContain('갈피 입력 창을 열지 못했습니다')
+  fireEvent.click(capture)
+  expect(openCapture).toHaveBeenCalledTimes(2)
+  await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
 })
 
 test.each([false, true])(

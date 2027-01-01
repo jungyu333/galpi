@@ -429,7 +429,7 @@ test('reports conflicts and restores the saved shortcut while keeping the settin
   const field = await screen.findByRole<HTMLSelectElement>('combobox', {
     name: '갈피 꽂기 단축키 보조 키',
   })
-  expect(screen.getByText(/기능 준비 중/)).toBeTruthy()
+  expect(screen.getByText('미등록')).toBeTruthy()
   fireEvent.change(field, { target: { value: 'Command+Alt' } })
   fireEvent.click(button('갈피 꽂기 단축키 저장'))
   expect((await screen.findByRole('alert')).textContent).toContain('다른 앱')

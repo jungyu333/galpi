@@ -54,7 +54,7 @@ export function Projects({ selected, select }: Props) {
   const [preview, setPreview] = useState<string>()
   const [cursor, setCursor] = useState<string>()
   const [showDetail, setShowDetail] = useState(false)
-  const [popupError, setPopupError] = useState(false)
+  const [windowError, setWindowError] = useState<'popup' | 'capture'>()
   const input = useRef<HTMLInputElement>(null)
   const list = useRef<HTMLDivElement>(null)
   const results = filterProjects(projects, snapshots, search)
@@ -149,12 +149,12 @@ export function Projects({ selected, select }: Props) {
   })
   useEffect(() => api.popup?.onDashboard((id, kind) => navigateFromPopup(id, kind)), [])
 
-  async function openPopup() {
-    setPopupError(false)
+  async function openUtilityWindow(target: 'popup' | 'capture') {
+    setWindowError(undefined)
     try {
-      await api.popup.open()
+      await api[target].open()
     } catch {
-      setPopupError(true)
+      setWindowError(target)
     }
   }
 
@@ -389,17 +389,28 @@ export function Projects({ selected, select }: Props) {
                 : '')}
           </span>
         )}
-        {api.popup && (
-          <div className="ml-auto shrink-0">
-            <Button
-              ref={popupButton}
-              variant="secondary"
-              className="quick-open"
-              onClick={() => void openPopup()}
-            >
-              빠른 팝업
-            </Button>
-            {popupError && <p role="alert">빠른 팝업을 열지 못했습니다. 다시 시도하세요.</p>}
+        {(api.popup || api.capture) && (
+          <div className="ml-auto flex flex-wrap justify-end gap-2">
+            {api.popup && (
+              <Button
+                ref={popupButton}
+                variant="secondary"
+                onClick={() => void openUtilityWindow('popup')}
+              >
+                빠른 팝업
+              </Button>
+            )}
+            {api.capture && (
+              <Button variant="secondary" onClick={() => void openUtilityWindow('capture')}>
+                빠른 갈피 꽂기
+              </Button>
+            )}
+            {windowError && (
+              <p role="alert" className="basis-full">
+                {windowError === 'popup' ? '빠른 팝업' : '갈피 입력 창'}을 열지 못했습니다. 다시
+                시도하세요.
+              </p>
+            )}
           </div>
         )}
       </footer>

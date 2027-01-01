@@ -1,3 +1,11 @@
+export const captureChannels = {
+  open: 'capture:open',
+  ready: 'capture:ready',
+  active: 'capture:active',
+  save: 'capture:save',
+  cancel: 'capture:cancel',
+} as const
+
 export const popupChannels = {
   open: 'popup:open',
   dismiss: 'popup:dismiss',
