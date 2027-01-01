@@ -1,6 +1,7 @@
 import { useId, useRef } from 'react'
 import { toolLabels, type LaunchError, type ToolKind } from '../../../../shared/launcher'
 import { Button } from '../../shared/ui/Button'
+import { TooltipButton } from '../../shared/ui/TooltipButton'
 import { kindLabels } from './ToolSettings'
 import type { useLauncher } from './useLauncher'
 
@@ -39,27 +40,37 @@ export function LaunchActions({
       <div className="flex gap-2 flex-wrap">
         {(['editor', 'terminal'] as const).map((kind) => {
           const tool = settings?.[kind]
+          const configuredLabel = tool ? toolLabels[tool] : undefined
+          const warning = settingsError
+            ? '설정 확인 필요'
+            : tool && settings
+              ? settings.available.includes(tool)
+                ? undefined
+                : configuredLabel + ' · 사용할 수 없음'
+              : settings
+                ? '미설정'
+                : '확인 중'
           return (
             <div key={kind} className="launch-action">
-              <Button
-                ref={kind === 'editor' ? editor : terminal}
+              <TooltipButton
+                buttonRef={kind === 'editor' ? editor : terminal}
+                tooltip={warning ? undefined : configuredLabel}
                 variant={kind === 'editor' ? 'primary' : 'secondary'}
-                aria-describedby={id + kind}
+                aria-label={kindLabels[kind] + ' 열기'}
+                aria-describedby={warning ? id + kind : undefined}
                 aria-disabled={launchBlocked}
                 onClick={launchBlocked ? undefined : () => void launcher.launch(projectId, kind)}
               >
-                {kindLabels[kind]} 열기
-              </Button>
-              <span id={id + kind} className="muted">
-                {settingsError
-                  ? '설정 확인 필요'
-                  : tool && settings
-                    ? toolLabels[tool] +
-                      (settings.available.includes(tool) ? '' : ' · 사용할 수 없음')
-                    : settings
-                      ? '미설정'
-                      : '확인 중'}
-              </span>
+                <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+                  <path d={kind === 'editor' ? 'm6 4-4 4 4 4m4-8 4 4-4 4' : 'm2 4 4 4-4 4m7 0h5'} />
+                </svg>
+                {kindLabels[kind]}
+              </TooltipButton>
+              {warning && (
+                <span id={id + kind} className="muted">
+                  {warning}
+                </span>
+              )}
             </div>
           )
         })}

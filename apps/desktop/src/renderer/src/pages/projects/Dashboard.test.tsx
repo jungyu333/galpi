@@ -555,6 +555,77 @@ test('offers a retry while the previous shortcut is being released on read and s
   expect(shortcuts.save).toHaveBeenCalledTimes(1)
 })
 
+test('uses functional launch labels and reveals the actual tool on keyboard focus or hover', async () => {
+  setup(
+    [],
+    projects,
+    Promise.resolve({
+      available: ['pycharm', 'powershell'],
+      editor: 'pycharm',
+      terminal: 'powershell',
+    }),
+  )
+  const editor = await screen.findByRole('button', { name: '에디터 열기' })
+  const terminal = button('터미널 열기')
+  expect(editor.textContent).toBe('에디터')
+  expect(terminal.textContent).toBe('터미널')
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: '에디터 열기', description: 'PyCharm' })).toBe(
+      editor,
+    ),
+  )
+  expect(screen.queryByRole('tooltip')).toBeNull()
+  expect(screen.queryByText('PyCharm', { selector: ':not([hidden])' })).toBeNull()
+
+  act(() => editor.focus())
+  expect(screen.getByRole('tooltip').textContent).toBe('PyCharm')
+  fireEvent.keyDown(editor, { key: 'Escape' })
+  expect(screen.queryByRole('tooltip')).toBeNull()
+  expect(document.activeElement).toBe(editor)
+
+  fireEvent.pointerEnter(terminal, { pointerType: 'mouse' })
+  const tip = screen.getByRole('tooltip')
+  expect(tip.textContent).toBe('PowerShell')
+  fireEvent.pointerLeave(terminal, { pointerType: 'mouse' })
+  fireEvent.pointerEnter(tip, { pointerType: 'mouse' })
+  expect(screen.getByRole('tooltip')).toBe(tip)
+  fireEvent.pointerLeave(tip, { pointerType: 'mouse' })
+  await waitFor(() => expect(screen.queryByRole('tooltip')).toBeNull())
+})
+
+test('keeps the launch hint on unrelated scroll and dismisses it when its anchor scrolls', async () => {
+  setup()
+  const terminal = await screen.findByRole('button', {
+    name: '터미널 열기',
+    description: 'Terminal',
+  })
+  act(() => terminal.focus())
+  fireEvent.scroll(screen.getByRole('listbox', { name: '프로젝트 목록' }))
+  expect(screen.getByRole('tooltip').textContent).toBe('Terminal')
+  fireEvent.scroll(terminal.parentElement!)
+  expect(screen.queryByRole('tooltip')).toBeNull()
+})
+
+test('dismisses the hint on activation so it cannot cover launch feedback', async () => {
+  setup()
+  const terminal = await screen.findByRole('button', {
+    name: '터미널 열기',
+    description: 'Terminal',
+  })
+  act(() => terminal.focus())
+  expect(screen.getByRole('tooltip').textContent).toBe('Terminal')
+  fireEvent.click(terminal)
+  expect(screen.queryByRole('tooltip')).toBeNull()
+})
+
+test('keeps missing or unavailable launch tools visible', async () => {
+  setup([], projects, Promise.resolve({ available: [], editor: 'pycharm', terminal: null }))
+  expect(await screen.findByText('PyCharm · 사용할 수 없음')).toBeTruthy()
+  expect(screen.getByText('미설정')).toBeTruthy()
+  act(() => button('에디터 열기').focus())
+  expect(screen.queryByRole('tooltip')).toBeNull()
+})
+
 test('recovers from an unconfigured editor without launching again or losing the current draft', async () => {
   setupDialog()
   const { launcher, projectApi } = setup()
