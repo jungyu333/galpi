@@ -2,6 +2,7 @@ import { expect, test, vi } from 'vitest'
 import type { createGitExecutor } from '../../infrastructure/git'
 import { createLauncher } from './service'
 import type { LaunchTool } from '../../../shared/launcher'
+import type { SettingsResult } from '../../../shared/settings'
 const tool: LaunchTool = { id: 'pycharm', kind: 'editor', executable: 'trusted', args: [] }
 const root = { path: 'work # 한글', normalizedPath: 'canonical' }
 function setup() {
@@ -62,6 +63,60 @@ test('serializes changes of defaults against launch requests', async () => {
   const opening = service.launchProject('p', 'editor')
   await expect(service.saveTool('editor', 'pycharm')).rejects.toThrow()
   await opening
+})
+test('rejects an unavailable tool before applying any settings', async () => {
+  const { service } = setup()
+  const apply = vi.fn()
+  expect(await service.withSettings({ editor: 'pycharm', terminal: 'pycharm' }, apply)).toEqual({
+    kind: 'error',
+    code: 'TOOL_UNAVAILABLE',
+    field: 'terminal',
+  })
+  expect(apply).not.toHaveBeenCalled()
+})
+test('does not reuse an in-flight scan when validating changed tool defaults', async () => {
+  const { service, discover } = setup()
+  const apply = vi.fn()
+  const scan = service.launchSettings(true)
+  expect(await service.withSettings({ editor: 'pycharm' }, apply)).toEqual({
+    kind: 'error',
+    code: 'BUSY',
+  })
+  await scan
+  discover.mockResolvedValueOnce([])
+  expect(await service.withSettings({ editor: 'pycharm' }, apply)).toMatchObject({
+    code: 'TOOL_UNAVAILABLE',
+    field: 'editor',
+  })
+  expect(apply).not.toHaveBeenCalled()
+})
+test('rechecks the catalog for changed tool defaults after an earlier discovery', async () => {
+  const { service, discover } = setup()
+  expect((await service.launchSettings(false)).available).toEqual(['pycharm'])
+  discover.mockResolvedValueOnce([])
+  const apply = vi.fn()
+  expect(await service.withSettings({ editor: 'pycharm' }, apply)).toEqual({
+    kind: 'error',
+    code: 'TOOL_UNAVAILABLE',
+    field: 'editor',
+  })
+  expect(apply).not.toHaveBeenCalled()
+})
+test('holds the launcher lock through an in-flight settings change and releases it on failure', async () => {
+  const { service, repository, discover } = setup()
+  let complete!: (result: SettingsResult) => void
+  const apply = vi.fn(() => new Promise<SettingsResult>((resolve) => (complete = resolve)))
+  const result = { kind: 'error', code: 'UNAVAILABLE', field: 'note' } as const
+  const saving = service.withSettings({ editor: 'pycharm' }, apply)
+  await vi.waitFor(() => expect(apply).toHaveBeenCalledWith({ editor: tool }))
+  expect(await service.withSettings({}, apply)).toEqual({ kind: 'error', code: 'BUSY' })
+  expect(await service.launchProject('p', 'editor')).toEqual({ ok: false, error: 'busy' })
+  await expect(service.saveTool('editor', 'pycharm')).rejects.toThrow()
+  complete(result)
+  expect(await saving).toEqual(result)
+  expect(repository.save).not.toHaveBeenCalled()
+  expect(await service.withSettings({}, async () => result)).toEqual(result)
+  expect(discover).toHaveBeenCalledOnce()
 })
 test('shares discovery, persists only a matching discovered tool, forgets vanished tools on rescan', async () => {
   const { service, repository, discover, open } = setup()

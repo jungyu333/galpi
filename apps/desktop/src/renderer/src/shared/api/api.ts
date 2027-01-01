@@ -1,4 +1,5 @@
 import type { ShortcutApi } from '../../../../shared/shortcuts'
+import type { SettingsApi } from '../../../../shared/settings'
 import type { LauncherApi } from '../../../../shared/launcher'
 import type { NoteApi } from '../../../../shared/notes'
 import type { StatusApi } from '../../../../shared/status'
@@ -14,6 +15,7 @@ declare global {
       notes: NoteApi
       launcher: LauncherApi
       shortcuts: ShortcutApi
+      settings?: SettingsApi
       popup: PopupApi
       capture: CaptureApi
     }
@@ -21,6 +23,9 @@ declare global {
 }
 
 export const api = {
+  get settings() {
+    return window.galpi.settings
+  },
   get capture() {
     return window.galpi.capture
   },

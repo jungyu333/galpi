@@ -1,4 +1,12 @@
-import { toolKinds, type LauncherApi, type LaunchTool, type ToolId } from '../../../shared/launcher'
+import {
+  toolKind,
+  toolKinds,
+  type LauncherApi,
+  type LaunchTool,
+  type ToolId,
+  type ToolKind,
+} from '../../../shared/launcher'
+import type { SettingsResult } from '../../../shared/settings'
 import type { createLaunchRepository } from './repository'
 import type { createGitExecutor } from '../../infrastructure/git'
 
@@ -7,7 +15,13 @@ export function createLauncher(
   inspect: ReturnType<typeof createGitExecutor>['inspect'],
   discover: () => Promise<LaunchTool[]>,
   open: (tool: LaunchTool, path: string) => Promise<void>,
-): LauncherApi & { close(): Promise<void> } {
+): LauncherApi & {
+  close(): Promise<void>
+  withSettings(
+    tools: Partial<Record<ToolKind, ToolId>>,
+    apply: (resolved: Partial<Record<ToolKind, LaunchTool>>) => Promise<SettingsResult>,
+  ): Promise<SettingsResult>
+} {
   let cache: Map<ToolId, LaunchTool> | undefined
   let scanning: Promise<Map<ToolId, LaunchTool>> | undefined
   let closing = false
@@ -48,6 +62,30 @@ export function createLauncher(
       })
     },
     launchSettings,
+    async withSettings(tools, apply) {
+      const changingTools = Object.keys(tools).length > 0
+      if (busy || closing || (changingTools && scanning)) return { kind: 'error', code: 'BUSY' }
+      busy = true
+      try {
+        const resolved: Partial<Record<ToolKind, LaunchTool>> = {}
+        const available = changingTools ? await catalog(true) : undefined
+        if (closing) return { kind: 'error', code: 'BUSY' }
+        for (const kind of toolKind.options) {
+          const id = tools[kind]
+          if (id === undefined) continue
+          const tool = available?.get(id)
+          if (!tool || tool.kind !== kind || toolKinds[id] !== kind)
+            return { kind: 'error', code: 'TOOL_UNAVAILABLE', field: kind }
+          resolved[kind] = tool
+        }
+        return await apply(resolved)
+      } catch {
+        return { kind: 'error', code: 'INTERNAL' }
+      } finally {
+        busy = false
+        finish()
+      }
+    },
     async saveTool(kind, id) {
       if (busy || closing) throw Error('Launcher busy')
       busy = true

@@ -6,7 +6,11 @@ import {
   type ShortcutResult,
   type ShortcutSettings,
 } from '../../../shared/shortcuts'
+import type { SettingsResult } from '../../../shared/settings'
 import type { createShortcutRepository } from './repository'
+
+type ShortcutPatch = Partial<Record<ShortcutAction, string | null>>
+type ShortcutError = Extract<ShortcutResult, { kind: 'error' }>
 
 type Options = Pick<ShortcutSettings, 'platform' | 'mode'> & {
   callbacks?: Partial<Record<ShortcutAction, () => void>>
@@ -19,7 +23,13 @@ type Options = Pick<ShortcutSettings, 'platform' | 'mode'> & {
 export function createShortcutService(
   repository: ReturnType<typeof createShortcutRepository>,
   options: Options,
-): ShortcutApi & { close(): Promise<void> } {
+): ShortcutApi & {
+  applySettings(
+    patch: ShortcutPatch,
+    persist: (changes: ShortcutPatch) => Promise<void>,
+  ): Promise<SettingsResult>
+  close(): Promise<void>
+} {
   const { mode, platform, registry, callbacks } = options
   const active = new Map<ShortcutAction, string>()
   const conflicts = new Set<ShortcutAction>()
@@ -32,14 +42,19 @@ export function createShortcutService(
   let closing = false
   let pending = Promise.resolve()
 
-  function reserve(action: ShortcutAction, key: string) {
+  function reserve(key: string) {
     // A failed release may still own this key. Never replace its owner until cleanup succeeds.
     if (held.has(key)) return false
-    const callback = callbacks?.[action]
     const owner = Symbol()
     try {
       const registered = registry.register(key, () => {
-        if (!closing && held.get(key) === owner && active.get(action) === key) callback?.()
+        if (closing || held.get(key) !== owner) return
+        for (const [action, activeKey] of active) {
+          if (activeKey === key) {
+            callbacks?.[action]?.()
+            return
+          }
+        }
       })
       if (registered) held.set(key, owner)
       return registered
@@ -80,7 +95,7 @@ export function createShortcutService(
 
   function activate(action: ShortcutAction, key: string) {
     if (mode !== 'production' || !callbacks?.[action]) return
-    if (reserve(action, key)) active.set(action, key)
+    if (reserve(key)) active.set(action, key)
     else conflicts.add(action)
   }
 
@@ -99,29 +114,33 @@ export function createShortcutService(
     keys = saved
   }
 
-  function snapshot(): ShortcutResult {
-    if (!keys || closing) return { kind: 'error', code: 'INTERNAL' }
+  function currentSettings(saved: Record<ShortcutAction, string | null>): ShortcutSettings {
     return {
-      kind: 'ok',
-      settings: {
-        ...keys,
-        mode,
-        platform,
-        active: [...active.keys()],
-        conflicts: [...conflicts],
-      },
+      ...saved,
+      mode,
+      platform,
+      active: [...active.keys()],
+      conflicts: [...conflicts],
     }
   }
 
-  function enqueue(task: () => Promise<ShortcutResult>): Promise<ShortcutResult> {
-    const operation = pending.then(async (): Promise<ShortcutResult> => {
+  function snapshot(): ShortcutResult {
+    if (!keys || closing) return { kind: 'error', code: 'INTERNAL' }
+    return { kind: 'ok', settings: currentSettings(keys) }
+  }
+
+  function enqueue<Result>(
+    task: () => Promise<Result>,
+    reportCleanup = true,
+  ): Promise<Result | ShortcutError> {
+    const operation = pending.then(async (): Promise<Result | ShortcutError> => {
       if (closing) return { kind: 'error', code: 'INTERNAL' }
       if (pendingReleases.size) return cleanupPending
       try {
         if (!keys) await load()
         if (!keys || closing) return { kind: 'error', code: 'INTERNAL' }
         const result = await task()
-        return pendingReleases.size && !closing ? cleanupPending : result
+        return reportCleanup && pendingReleases.size && !closing ? cleanupPending : result
       } catch {
         if (pendingReleases.size && !closing) return cleanupPending
         return { kind: 'error', code: 'INTERNAL' }
@@ -134,10 +153,87 @@ export function createShortcutService(
   // Register connected actions on startup. Unconnected actions only probe on save.
   if (mode === 'production' && callbacks) void enqueue(async () => snapshot())
 
+  async function applySettings(
+    patch: ShortcutPatch,
+    persist: (changes: ShortcutPatch) => Promise<void>,
+  ): Promise<SettingsResult> {
+    if (!keys) return { kind: 'error', code: 'INTERNAL' }
+    const actions = shortcutAction.options.filter((action) => patch[action] !== undefined)
+    const changes: ShortcutPatch = {}
+    const next = { ...keys }
+    for (const action of actions) {
+      const key = patch[action] ?? null
+      if (key !== null && !isShortcutForPlatform(key, platform)) {
+        return { kind: 'error', code: 'INVALID_REQUEST', field: action }
+      }
+      changes[action] = key
+      next[action] = key
+    }
+    if (actions.length && next.note !== null && next.note === next.quickPopup) {
+      return { kind: 'error', code: 'DUPLICATE', field: actions.at(-1) }
+    }
+
+    const reserved: string[] = []
+    if (mode === 'production') {
+      for (const action of actions) {
+        const key = next[action]
+        if (!key || held.has(key)) continue
+        if (!reserve(key)) {
+          for (const reservation of reserved) release(reservation)
+          return pendingReleases.size
+            ? cleanupPending
+            : {
+                kind: 'error',
+                code: 'UNAVAILABLE',
+                field: action,
+              }
+        }
+        reserved.push(key)
+      }
+    }
+
+    try {
+      await persist(changes)
+    } catch (error) {
+      for (const reservation of reserved) release(reservation)
+      throw error
+    }
+
+    const previous = [...active.values(), ...reserved]
+    const resolvedDuplicate = actions.length && keys.note !== null && keys.note === keys.quickPopup
+    keys = next
+    if (!closing) {
+      for (const action of actions) {
+        const key = next[action]
+        conflicts.delete(action)
+        if (key && callbacks?.[action] && held.has(key)) active.set(action, key)
+        else active.delete(action)
+      }
+      if (resolvedDuplicate) {
+        for (const action of shortcutAction.options) {
+          const key = next[action]
+          if (actions.includes(action) || !key) continue
+          conflicts.delete(action)
+          activate(action, key)
+        }
+      }
+      const retained = new Set(active.values())
+      for (const key of previous) {
+        if (!retained.has(key)) release(key)
+      }
+    }
+    return {
+      kind: 'ok',
+      shortcuts: currentSettings(next),
+      cleanupPending: pendingReleases.size > 0,
+    }
+  }
+
   return {
     read: () => enqueue(async () => snapshot()),
+    applySettings: (patch, persist) => enqueue(() => applySettings(patch, persist), false),
     save(action, key) {
-      return enqueue(async () => {
+      return enqueue<ShortcutResult>(async () => {
         if (
           !keys ||
           !shortcutAction.safeParse(action).success ||
@@ -150,7 +246,7 @@ export function createShortcutService(
         const previous = active.get(action)
         if (key && key === previous) return snapshot()
         if (mode === 'production' && key) {
-          if (!reserve(action, key)) return { kind: 'error', code: 'UNAVAILABLE' }
+          if (!reserve(key)) return { kind: 'error', code: 'UNAVAILABLE' }
           if (!callbacks?.[action] && !release(key)) return cleanupPending
         }
         try {

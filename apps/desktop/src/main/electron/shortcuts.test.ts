@@ -1,7 +1,7 @@
 import { EventEmitter } from 'node:events'
 import type { BrowserWindow } from 'electron'
 import { expect, test, vi } from 'vitest'
-import { shortcutChannels } from '../../shared/channels'
+import { settingsChannels, shortcutChannels } from '../../shared/channels'
 import { installShortcuts, shortcutRegistry } from './shortcuts'
 
 const globalShortcut = vi.hoisted(() => ({ register: vi.fn(), unregister: vi.fn() }))
@@ -32,9 +32,46 @@ function setup() {
     },
   }
   const api = { read: vi.fn().mockResolvedValue(result), save: vi.fn().mockResolvedValue(result) }
-  const dispose = installShortcuts(window as unknown as BrowserWindow, url, 'win32', api)
-  return { result, event, contents, window, handlers, api, dispose }
+  const settings = { save: vi.fn() }
+  const dispose = installShortcuts(window as unknown as BrowserWindow, url, 'win32', api, settings)
+  return { result, event, contents, window, handlers, api, dispose, settings }
 }
+
+test('limits combined saves to validated changes from the trusted main frame', async () => {
+  const { event, contents, handlers, settings, dispose, result } = setup()
+  const save = handlers.get(settingsChannels.save)!
+  const patch = { editor: 'vscode', note: null, quickPopup: 'Control+Alt+K' }
+  const invalid = { kind: 'error', code: 'INVALID_REQUEST' }
+  for (const args of [
+    [],
+    [{}],
+    [null],
+    [patch, 'extra'],
+    [{ editor: 'terminal' }],
+    [{ terminal: 'pycharm' }],
+    [{ ...patch, executable: 'custom' }],
+    [{ editor: undefined }],
+    [{ note: '' }],
+    [{ quickPopup: 'Command+Shift+K' }],
+    [{ note: 'Control+K' }],
+    [{ ...patch, args: [] }],
+  ])
+    expect(await save(event, ...args)).toEqual(invalid)
+  expect(await save({ ...event, senderFrame: { ...contents.mainFrame } }, patch)).toEqual(invalid)
+  expect(await save({ ...event, sender: {} }, patch)).toEqual(invalid)
+  expect(settings.save).not.toHaveBeenCalled()
+  const ok = { kind: 'ok', shortcuts: result.settings, cleanupPending: false }
+  settings.save.mockResolvedValueOnce(ok)
+  expect(await save(event, patch)).toEqual(ok)
+  expect(settings.save).toHaveBeenCalledExactlyOnceWith(patch)
+  settings.save.mockResolvedValueOnce({ ...ok, raw: 'private' })
+  expect(await save(event, patch)).toEqual({ kind: 'error', code: 'INTERNAL' })
+  settings.save.mockRejectedValueOnce(new Error('private'))
+  expect(await save(event, patch)).toEqual({ kind: 'error', code: 'INTERNAL' })
+  dispose()
+  expect(await save(event, patch)).toEqual(invalid)
+  expect(handlers.size).toBe(0)
+})
 
 test('accepts only exact requests from the trusted main frame', async () => {
   const { event, contents, handlers, api, result, dispose } = setup()
