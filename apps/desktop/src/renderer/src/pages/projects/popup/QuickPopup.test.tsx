@@ -103,6 +103,23 @@ test('dismisses from outside the input without interrupting composition', () => 
   expect(dismiss).toHaveBeenCalledOnce()
 })
 
+test('clears the search and restores input focus without closing the popup', async () => {
+  const { dismiss } = mount()
+  const input = screen.getByRole<HTMLInputElement>('combobox', { name: '프로젝트 검색' })
+  await screen.findByRole('option', { name: '갈피' })
+  fireEvent.change(input, { target: { value: '설계' } })
+  expect(screen.queryByRole('option', { name: '갈피' })).toBeNull()
+  const clear = screen.getByRole('button', { name: '검색 초기화' })
+  clear.focus()
+  fireEvent.click(clear)
+  expect(input.value).toBe('')
+  expect(document.activeElement).toBe(input)
+  expect(screen.getByRole('option', { name: '갈피' })).toBeTruthy()
+  expect(dismiss).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByRole('button', { name: '닫기' }))
+  expect(dismiss).toHaveBeenCalledOnce()
+})
+
 test('keeps delayed launch feedback and settings bound to the original project', async () => {
   const { launchProject, dashboard } = mount()
   let finish!: (result: LaunchResult) => void

@@ -259,7 +259,7 @@ export function QuickPopup() {
   return (
     <main className="quick-popup" onKeyDown={key} aria-label="빠른 팝업">
       <div className="quick-search">
-        <div className="search quick-input">
+        <div className="utility-field quick-input">
           <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
             <circle cx="8.5" cy="8.5" r="5.5" />
             <path d="m13 13 4 4" />
@@ -280,25 +280,29 @@ export function QuickPopup() {
           {search && (
             <button
               type="button"
+              className="quick-clear"
               aria-label="검색 초기화"
               onClick={() => {
                 change('')
                 input.current?.focus()
               }}
             >
-              ×
+              <svg viewBox="0 0 16 16" aria-hidden="true">
+                <path d="m4 4 8 8m0-8-8 8" />
+              </svg>
             </button>
           )}
+          <TooltipButton
+            variant={null}
+            tooltip="빠른 팝업 닫기"
+            className="quick-close"
+            aria-label="닫기"
+            aria-keyshortcuts="Escape"
+            onClick={() => void dismiss()}
+          >
+            <kbd aria-hidden="true">Esc</kbd>
+          </TooltipButton>
         </div>
-        <TooltipButton
-          variant={null}
-          tooltip="빠른 팝업 닫기"
-          aria-label="닫기"
-          aria-keyshortcuts="Escape"
-          onClick={() => void dismiss()}
-        >
-          <kbd aria-hidden="true">Esc</kbd>
-        </TooltipButton>
       </div>
       <div className="quick-content">
         <div className="quick-results">
@@ -359,7 +363,7 @@ export function QuickPopup() {
           />
         )}
       </div>
-      <div className="quick-actions">
+      <div className="utility-actions quick-actions">
         {active && recordFailure && (
           <p role="alert" className="quick-feedback">
             {recordFailure.project} · {launchMessages['record-failed']}
@@ -390,25 +394,41 @@ export function QuickPopup() {
                 <TooltipButton
                   key={kind}
                   tooltip={configured ? toolLabels[configured] : undefined}
-                  variant={kind === 'editor' ? 'primary' : 'secondary'}
+                  variant={kind === 'editor' ? 'primary' : null}
                   aria-disabled={Boolean(pending)}
                   aria-label={kindLabels[kind] + ' 열기'}
                   aria-keyshortcuts={kind === 'editor' ? 'Enter' : 'Shift+Enter'}
                   onClick={() => void execute(kind)}
                 >
-                  {kindLabels[kind]}
+                  <span className="quick-action-label">
+                    <svg viewBox="0 0 16 16" aria-hidden="true">
+                      <path
+                        d={kind === 'editor' ? 'm6 4-4 4 4 4m4-8 4 4-4 4' : 'm2 4 4 4-4 4m7 0h5'}
+                      />
+                    </svg>
+                    {kindLabels[kind]}
+                  </span>
                   <kbd aria-hidden="true">{kind === 'editor' ? 'Enter' : 'Shift+Enter'}</kbd>
                 </TooltipButton>
               )
             })}
             <Button
-              variant="secondary"
+              variant={null}
               aria-disabled={Boolean(pending)}
               aria-label="대시보드 열기"
               aria-keyshortcuts="Alt+Enter"
               onClick={() => void execute('dashboard')}
             >
-              대시보드 <kbd aria-hidden="true">Alt+Enter</kbd>
+              <span className="quick-action-label">
+                <svg viewBox="0 0 16 16" aria-hidden="true">
+                  <rect x="2.5" y="2.5" width="4" height="4" rx=".5" />
+                  <rect x="9.5" y="2.5" width="4" height="4" rx=".5" />
+                  <rect x="2.5" y="9.5" width="4" height="4" rx=".5" />
+                  <rect x="9.5" y="9.5" width="4" height="4" rx=".5" />
+                </svg>
+                대시보드
+              </span>
+              <kbd aria-hidden="true">Alt+Enter</kbd>
             </Button>
           </div>
         )}

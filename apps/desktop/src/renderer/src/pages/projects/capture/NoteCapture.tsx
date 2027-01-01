@@ -4,6 +4,7 @@ import { noteSchema } from '../../../../../shared/notes'
 import type { Project } from '../../../../../shared/projects'
 import { api } from '../../../shared/api/api'
 import { Button } from '../../../shared/ui/Button'
+import { TooltipButton } from '../../../shared/ui/TooltipButton'
 import { parentPath } from '../model'
 import { readProjects } from '../useProjects'
 import './note-capture.css'
@@ -33,6 +34,7 @@ export function NoteCapture() {
   const input = useRef<HTMLInputElement>(null)
   const cancelButton = useRef<HTMLButtonElement>(null)
   const retry = useRef<HTMLButtonElement>(null)
+  const feedback = useRef<HTMLParagraphElement>(null)
   const [active, setActive] = useState(false)
   const [draft, setDraft] = useState<Draft>()
   const [busy, setBusy] = useState<Operation>()
@@ -103,8 +105,12 @@ export function NoteCapture() {
         : projects.length
           ? picker.current
           : cancelButton.current
-    element?.focus({ preventScroll: true })
+    element?.focus()
   }, [active, busy, list.isError, list.isFetching, projects.length, selected])
+
+  useLayoutEffect(() => {
+    if (active && error) feedback.current?.scrollIntoView?.({ block: 'nearest' })
+  }, [active, error])
 
   async function finish(action: Operation) {
     if (!activeRef.current || operation.current || composing.current) return
@@ -157,32 +163,51 @@ export function NoteCapture() {
           <path d="M4 3H16V18L10 14L4 18Z" />
         </svg>
         <h1 id="capture-title">갈피 꽂기</h1>
+        <TooltipButton
+          variant={null}
+          aria-label="닫기"
+          tooltip="저장하지 않고 닫기 (Esc)"
+          aria-disabled={Boolean(busy)}
+          onClick={() => void finish('cancel')}
+        >
+          <svg viewBox="0 0 20 20" aria-hidden="true">
+            <path d="m5 5 10 10M15 5 5 15" />
+          </svg>
+        </TooltipButton>
       </div>
       <div className="capture-fields">
         <label htmlFor="capture-target">프로젝트</label>
-        <select
-          id="capture-target"
-          aria-label="저장 대상 프로젝트"
-          ref={picker}
-          value={selected?.id ?? ''}
-          disabled={Boolean(busy || needsFreshDefault || !projects.length)}
-          aria-invalid={targetMissing}
-          aria-describedby={selected ? 'capture-path' : undefined}
-          onChange={(event) => {
-            if (operation.current || needsFreshDefault) return
-            setDraft({ content, target: event.target.value, explicit: true })
-            setError(undefined)
-          }}
-        >
-          <option value="" disabled>
-            프로젝트를 선택하세요
-          </option>
-          {projects.map(({ id, name, path }) => (
-            <option key={id} value={id}>
-              {(names.get(name.normalize('NFC')) ?? 0) > 1 ? name + ' · ' + parentPath(path) : name}
+        <div className="utility-select">
+          <select
+            className="utility-field"
+            id="capture-target"
+            aria-label="저장 대상 프로젝트"
+            ref={picker}
+            value={selected?.id ?? ''}
+            disabled={Boolean(busy || needsFreshDefault || !projects.length)}
+            aria-invalid={targetMissing}
+            aria-describedby={selected ? 'capture-path' : undefined}
+            onChange={(event) => {
+              if (operation.current || needsFreshDefault) return
+              setDraft({ content, target: event.target.value, explicit: true })
+              setError(undefined)
+            }}
+          >
+            <option value="" disabled>
+              프로젝트를 선택하세요
             </option>
-          ))}
-        </select>
+            {projects.map(({ id, name, path }) => (
+              <option key={id} value={id}>
+                {(names.get(name.normalize('NFC')) ?? 0) > 1
+                  ? name + ' · ' + parentPath(path)
+                  : name}
+              </option>
+            ))}
+          </select>
+          <svg viewBox="0 0 20 20" aria-hidden="true">
+            <path d="m4 7 6 6 6-6" />
+          </svg>
+        </div>
         {selected && (
           <p id="capture-path" className="capture-path mono">
             {selected.path}
@@ -214,6 +239,7 @@ export function NoteCapture() {
         )}
         <label htmlFor="capture-content">갈피 내용</label>
         <input
+          className="utility-field"
           id="capture-content"
           ref={input}
           value={content}
@@ -237,25 +263,29 @@ export function NoteCapture() {
             setError(undefined)
           }}
         />
-        {error && <p role="alert">{error}</p>}
+        {error && (
+          <p role="alert" ref={feedback}>
+            {error}
+          </p>
+        )}
       </div>
-      <div className="capture-actions">
+      <div className="utility-actions capture-actions">
         {busy === 'save' && <span role="status">갈피를 저장하는 중입니다.</span>}
         <Button
           ref={cancelButton}
-          variant="secondary"
+          variant={null}
           aria-keyshortcuts="Escape"
           aria-disabled={Boolean(busy)}
           onClick={() => void finish('cancel')}
         >
-          취소 <kbd aria-hidden="true">Esc</kbd>
+          취소
         </Button>
         <Button
           aria-keyshortcuts="Enter"
           aria-disabled={!canSave}
           onClick={() => void finish('save')}
         >
-          저장 <kbd aria-hidden="true">Enter</kbd>
+          저장 <kbd aria-hidden="true">↵</kbd>
         </Button>
       </div>
     </main>
