@@ -1,6 +1,19 @@
 @import 'tailwindcss' source('../');
 
+@font-face {
+  font-family: Pretendard;
+  src: url('/fonts/PretendardVariable.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+
 :root {
+  --font-meta: 13px;
+  --font-control: 14px;
+  --font-body: 15px;
+  --ui-family:
+    Pretendard, system-ui, 'Segoe UI', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+  --code-family: 'SF Mono', Menlo, Consolas, Pretendard, monospace;
   color-scheme: dark;
   --rail: #14171c;
   --canvas: #191c21;
@@ -20,12 +33,7 @@
   --mix: white;
   color: var(--text);
   background: var(--canvas);
-  font:
-    14px/1.5 system-ui,
-    'Segoe UI',
-    'Apple SD Gothic Neo',
-    'Malgun Gothic',
-    sans-serif;
+  font: var(--font-body)/1.5 var(--ui-family);
 }
 @media (prefers-color-scheme: light) {
   :root {
@@ -58,11 +66,16 @@ svg {
 }
 button {
   cursor: pointer;
-  min-height: 24px;
-  min-width: 24px;
+  min-height: 32px;
+  min-width: 32px;
   border-radius: 6px;
   font-weight: 600;
-  font-size: 13px;
+  font-size: var(--font-control);
+  line-height: 20px;
+}
+button svg {
+  width: 16px;
+  height: 16px;
 }
 .primary,
 .secondary {
@@ -123,7 +136,7 @@ h1 span span,
   color: var(--action);
 }
 .workspace {
-  font-size: 13px;
+  font-size: var(--font-meta);
   color: var(--muted);
   border-left: 1px solid var(--divider);
   padding-left: 16px;
@@ -141,8 +154,8 @@ footer,
 .mono.parent,
 .register > span {
   color: var(--muted);
-  font-size: 12px;
-  line-height: 18px;
+  font-size: var(--font-meta);
+  line-height: 20px;
 }
 footer span:first-child {
   flex: none;
@@ -205,9 +218,9 @@ aside {
 }
 aside h2,
 h3 {
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 600;
-  line-height: 22px;
+  line-height: 24px;
 }
 aside h2 {
   margin: 20px 16px 12px;
@@ -215,7 +228,7 @@ aside h2 {
 aside h2 span {
   margin-left: 4px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--font-meta);
 }
 .search {
   display: flex;
@@ -233,7 +246,7 @@ aside h2 span {
   min-width: 0;
   flex: 1;
   color: var(--text);
-  font-size: 13px;
+  font-size: var(--font-control);
 }
 .search input::placeholder {
   color: var(--muted);
@@ -277,22 +290,14 @@ aside:has(:focus-visible) [data-active='true'] {
   flex-wrap: nowrap;
 }
 .numbers {
-  font-size: 12px;
+  font-size: var(--font-meta);
 }
 .numbers .ahead {
   margin-left: 8px;
 }
 .mono,
 code {
-  font:
-    13px/20px 'SF Mono',
-    Menlo,
-    Consolas,
-    monospace;
-}
-[role='option'] .mono {
-  font-size: 12px;
-  line-height: 18px;
+  font: var(--font-meta)/20px var(--code-family);
 }
 .parent {
   direction: rtl;
@@ -504,10 +509,10 @@ dialog code {
   justify-items: start;
   gap: 4px;
 }
-.launch-action span,
+.launch-action > .muted,
 .launch-actions > p,
 .launch-actions div > p {
-  font-size: 12px;
+  font-size: var(--font-meta);
 }
 .launch-actions p {
   margin-top: 8px;
@@ -548,7 +553,7 @@ dialog code {
   padding-top: 16px;
 }
 .shortcut-settings p {
-  font-size: 13px;
+  font-size: var(--font-meta);
 }
 .shortcut-settings > button {
   margin-top: 8px;
@@ -567,7 +572,7 @@ dialog code {
 }
 .shortcut-row > span:not(:first-child) {
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--font-meta);
 }
 .shortcut-row > span.error {
   color: var(--danger);
@@ -634,7 +639,7 @@ dialog code {
   color: var(--muted);
 }
 .note-notice {
-  font-size: 13px;
+  font-size: var(--font-meta);
   color: var(--muted);
 }
 .note-notice[role='alert'] {
@@ -657,8 +662,8 @@ dialog code {
   display: grid;
   place-items: center;
   flex: none;
-  width: 28px;
-  height: 28px;
+  width: 32px;
+  height: 32px;
 }
 .note-row button[aria-disabled='true'],
 .note-add[aria-disabled='true'],
@@ -687,7 +692,7 @@ dialog code {
   color: var(--action);
 }
 .pinned-label {
-  font-size: 12px;
+  font-size: var(--font-meta);
   flex: none;
 }
 .last-commit,
@@ -731,7 +736,7 @@ dialog code {
   border-left: 1px solid var(--action);
 }
 .commit-list code {
-  font-size: 12px;
+  font-size: var(--font-meta);
 }
 @media (max-width: 770px) {
   .note-row {

@@ -90,6 +90,52 @@ test('keeps notes with their worktree across a branch change and hidden Electron
       }
       await choose(original)
       await page.getByText('첫 번째', { exact: true }).waitFor()
+      await page.evaluate(() => document.fonts.ready.then(() => undefined))
+      const fontPolicy = await page.evaluate(() => {
+        const protocols = Array.from(document.styleSheets).flatMap((sheet) =>
+          Array.from(sheet.cssRules).flatMap((rule) => {
+            if (!(rule instanceof CSSFontFaceRule)) return []
+            const src = rule.style.getPropertyValue('src')
+            return Array.from(
+              src.matchAll(/url\("([^"]+)"\)/g),
+              (match) => new URL(match[1], sheet.href ?? document.baseURI).protocol,
+            )
+          }),
+        )
+        const policy = document
+          .querySelector('meta[http-equiv="Content-Security-Policy"]')
+          ?.getAttribute('content')
+        return {
+          protocols: [...new Set(protocols)],
+          directives: policy?.split(';').map((d) => d.trim()),
+        }
+      })
+      expect(fontPolicy.protocols).toEqual(['file:'])
+      expect(fontPolicy.directives).toContain("font-src 'self'")
+      const cdp = await page.context().newCDPSession(page)
+      try {
+        await cdp.send('DOM.enable')
+        await cdp.send('CSS.enable')
+        const { root: documentNode } = await cdp.send('DOM.getDocument')
+        for (const selector of ['.detail-title h2', '.detail .path']) {
+          const { nodeId } = await cdp.send('DOM.querySelector', {
+            nodeId: documentNode.nodeId,
+            selector,
+          })
+          const { fonts } = await cdp.send('CSS.getPlatformFontsForNode', { nodeId })
+          expect(
+            fonts.filter((font) => font.glyphCount > 0),
+            selector,
+          ).toContainEqual(
+            expect.objectContaining({
+              familyName: expect.stringMatching(/^Pretendard\b/),
+              isCustomFont: true,
+            }),
+          )
+        }
+      } finally {
+        await cdp.detach()
+      }
       await add('주문 확인')
       await page.getByRole('button', { name: /고정/ }).click()
       await page.getByRole('button', { name: /고정 해제/ }).waitFor()
@@ -111,6 +157,8 @@ test('keeps notes with their worktree across a branch change and hidden Electron
       })
       expect(result.kind).toBe('error')
       const editor = page.getByRole('button', { name: '에디터 열기' })
+      const terminal = page.getByRole('button', { name: '터미널 열기' })
+      await page.getByText('미설정', { exact: true }).first().waitFor()
       await editor.click()
       await page.getByRole('button', { name: '도구 설정으로 이동' }).click()
       const settings = page.getByRole('dialog', { name: '환경 설정' })
@@ -123,10 +171,34 @@ test('keeps notes with their worktree across a branch change and hidden Electron
         async () => (await window.galpi.launcher.launchSettings(false)).terminal === 'terminal',
       )
       await settings.getByRole('button', { name: '닫기' }).click()
-      await page.waitForFunction(() => document.activeElement?.textContent === '에디터 열기')
+      await expect
+        .poll(() => editor.evaluate((button) => button === document.activeElement))
+        .toBe(true)
+      expect(await editor.innerText()).toBe('에디터')
+      expect(await terminal.innerText()).toBe('터미널')
+      const editorTooltip = page.getByRole('tooltip').filter({ hasText: /^PyCharm$/ })
+      await editorTooltip.waitFor()
+      expect(await editor.getAttribute('aria-describedby')).toBe(
+        await editorTooltip.getAttribute('id'),
+      )
+      await page.keyboard.press('Escape')
+      await editorTooltip.waitFor({ state: 'hidden' })
+      expect(await editor.evaluate((button) => button === document.activeElement)).toBe(true)
+      expect(
+        await page.getByText('PyCharm', { exact: true }).filter({ visible: true }).count(),
+      ).toBe(0)
+      await terminal.hover()
+      const terminalTooltip = page.getByRole('tooltip').filter({ hasText: /^Terminal$/ })
+      await terminalTooltip.waitFor()
+      await page.getByRole('heading', { level: 2, name: '주문 # & ;' }).hover()
+      await terminalTooltip.waitFor({ state: 'hidden' })
+      await editor.blur()
+      await editor.focus()
+      await editorTooltip.waitFor()
       await editor.press('Enter')
       await page.getByText('에디터에 열기 요청을 보냈습니다.').waitFor()
-      await page.getByRole('button', { name: '터미널 열기' }).click()
+      expect(await editorTooltip.isVisible()).toBe(false)
+      await terminal.click()
       await page.getByText('터미널에 열기 요청을 보냈습니다.').waitFor()
       await page.getByRole('option').filter({ hasText: '서점' }).click()
       await editor.click()
