@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { afterEach, expect, test, vi } from 'vitest'
 import type { Note, NoteApi } from '../../../../shared/notes'
 import type { LaunchSettings, ToolKind } from '../../../../shared/launcher'
+import type { SettingsApi, SettingsResult } from '../../../../shared/settings'
 import type { ShortcutApi, ShortcutSettings } from '../../../../shared/shortcuts'
 import type { GitStatus, StatusApi } from '../../../../shared/status'
 import { Projects } from './Projects'
@@ -100,6 +101,13 @@ function setup(
     read: vi.fn<ShortcutApi['read']>().mockResolvedValue({ kind: 'ok', settings: footerShortcuts }),
     save: vi.fn<ShortcutApi['save']>(),
   }
+  const settings = {
+    save: vi.fn<SettingsApi['save']>().mockResolvedValue({
+      kind: 'ok',
+      shortcuts: footerShortcuts,
+      cleanupPending: false,
+    }),
+  }
   let onDashboard!: (id: string, kind?: ToolKind) => void
   vi.stubGlobal('galpi', {
     capture: { open: vi.fn() },
@@ -110,6 +118,7 @@ function setup(
       },
     },
     shortcuts,
+    settings,
     notes,
     status,
     projects: projectApi,
@@ -123,6 +132,7 @@ function setup(
   const component = render(view('a'))
   return {
     shortcuts,
+    settings,
     notes,
     status,
     listeners,
@@ -395,17 +405,22 @@ function setupDialog() {
   }
 }
 
-test('keeps settings and note drafts when navigating from the popup during a shortcut save', async () => {
+const settingsDialog = () => screen.getByRole('dialog', { name: '환경 설정' })
+const saveSettings = () => screen.getByRole<HTMLButtonElement>('button', { name: '변경사항 저장' })
+const shortcutModifier = (label: string) =>
+  screen.findByRole<HTMLSelectElement>('combobox', { name: `${label} 단축키 보조 키` })
+const shortcutKey = (label: string) =>
+  screen.getByRole<HTMLSelectElement>('combobox', { name: `${label} 단축키 문자 또는 숫자` })
+const changeSelect = (select: HTMLElement, value: string) =>
+  fireEvent.change(select, { target: { value } })
+
+test('keeps settings and note drafts when navigating from the popup during a settings save', async () => {
   setupDialog()
-  const { dashboard, select, shortcuts } = setup()
-  let finish!: () => void
-  shortcuts.save.mockReturnValueOnce(
+  const { dashboard, select, settings, launcher } = setup()
+  let finish!: (result: SettingsResult) => void
+  settings.save.mockReturnValueOnce(
     new Promise((resolve) => {
-      finish = () =>
-        resolve({
-          kind: 'ok',
-          settings: { ...shortcutSettings, note: 'Control+Shift+J' },
-        })
+      finish = resolve
     }),
   )
   await screen.findByText(/첫 갈피/)
@@ -414,181 +429,325 @@ test('keeps settings and note drafts when navigating from the popup during a sho
     target: { value: '팝업 호출 전에 작성한 초안' },
   })
   fireEvent.click(button('환경 설정'))
-  const dialog = screen.getByRole('dialog')
-  const field = await screen.findByRole('combobox', { name: '갈피 꽂기 단축키 보조 키' })
-  const popupModifier = screen.getByRole('combobox', { name: '빠른 팝업 단축키 보조 키' })
-  fireEvent.change(popupModifier, { target: { value: 'Control+Alt' } })
-  const popupKey = screen.getByRole<HTMLSelectElement>('combobox', {
-    name: '빠른 팝업 단축키 문자 또는 숫자',
-  })
-  fireEvent.change(popupKey, { target: { value: '7' } })
-  fireEvent.change(field, { target: { value: 'Control+Shift' } })
-  fireEvent.click(button('갈피 꽂기 단축키 저장'))
+  const dialog = settingsDialog()
+  changeSelect(await shortcutModifier('빠른 팝업'), 'Control+Alt')
+  const popupKey = shortcutKey('빠른 팝업')
+  changeSelect(popupKey, '7')
+  changeSelect(await shortcutModifier('갈피 꽂기'), 'Control+Shift')
+  fireEvent.click(saveSettings())
   dashboard('b')
   select('b')
   await screen.findByText('/work/b', { selector: 'p.path' })
-  expect(screen.getByRole('dialog')).toBe(dialog)
+  expect(settingsDialog()).toBe(dialog)
   expect(popupKey.value).toBe('7')
-  fireEvent.click(button('닫기'))
-  expect(screen.getByRole('dialog')).toBe(dialog)
   dashboard('b', 'terminal')
-  expect(screen.getByRole('dialog')).toBe(dialog)
-  await act(async () => finish())
-  expect(screen.getByText('갈피 꽂기 단축키를 저장했습니다.')).toBeTruthy()
-  expect(popupKey.value).toBe('7')
-  fireEvent.click(button('닫기'))
+  expect(settingsDialog()).toBe(dialog)
+  expect(launcher.launchProject).not.toHaveBeenCalled()
+  await act(async () =>
+    finish({
+      kind: 'ok',
+      shortcuts: { ...shortcutSettings, quickPopup: 'Control+Alt+7', note: 'Control+Shift+J' },
+      cleanupPending: false,
+    }),
+  )
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(settings.save).toHaveBeenCalledExactlyOnceWith({
+    quickPopup: 'Control+Alt+7',
+    note: 'Control+Shift+J',
+  })
   select('a')
   const draft = screen.getByRole<HTMLInputElement>('textbox', { name: '갈피 내용' })
   expect(draft.value).toBe('팝업 호출 전에 작성한 초안')
 })
 
-test('saves and clears shortcuts separately without registering them in development', async () => {
+test('saves both tools, sets one shortcut, and explicitly clears the other in one request', async () => {
   setupDialog()
-  const { shortcuts } = setup()
+  const { launcher, settings, shortcuts } = setup(
+    [],
+    projects,
+    Promise.resolve({
+      available: ['pycharm', 'powershell', 'terminal'],
+      editor: null,
+      terminal: 'terminal',
+    }),
+  )
   fireEvent.click(button('환경 설정'))
-  const field = await screen.findByRole<HTMLSelectElement>('combobox', {
-    name: '빠른 팝업 단축키 보조 키',
-  })
+  const popupModifier = await shortcutModifier('빠른 팝업')
   expect(screen.getByText(/개발·테스트 환경/)).toBeTruthy()
-  expect(field.querySelector('option[value="Command+Alt"]')).toBeNull()
-  const settings = { ...shortcutSettings, quickPopup: 'Control+Alt+K' }
-  shortcuts.save.mockResolvedValueOnce({ kind: 'ok', settings })
-  fireEvent.change(field, { target: { value: 'Control+Alt' } })
-  const key = screen.getByRole<HTMLSelectElement>('combobox', {
-    name: '빠른 팝업 단축키 문자 또는 숫자',
-  })
-  fireEvent.change(key, { target: { value: 'K' } })
-  expect(shortcuts.save).not.toHaveBeenCalled()
-  fireEvent.click(button('빠른 팝업 단축키 저장'))
-  await screen.findByText('빠른 팝업 단축키를 저장했습니다.')
-  expect(shortcuts.save).toHaveBeenCalledWith('quickPopup', 'Control+Alt+K')
-  const noteField = screen.getByRole<HTMLSelectElement>('combobox', {
-    name: '갈피 꽂기 단축키 보조 키',
-  })
-  expect(noteField.value).toBe('Control+Alt')
-  shortcuts.save.mockResolvedValueOnce({ kind: 'ok', settings: { ...settings, note: null } })
-  fireEvent.change(noteField, { target: { value: '' } })
-  fireEvent.click(button('갈피 꽂기 단축키 저장'))
-  await screen.findByText('갈피 꽂기 단축키를 해제했습니다.')
-  expect(shortcuts.save).toHaveBeenLastCalledWith('note', null)
-})
-
-test('reports conflicts and restores the saved shortcut while keeping the settings open', async () => {
-  setupDialog()
-  const { shortcuts } = setup()
-  shortcuts.read.mockResolvedValueOnce({
+  expect(popupModifier.querySelector('option[value="Command+Alt"]')).toBeNull()
+  settings.save.mockResolvedValueOnce({
     kind: 'ok',
-    settings: { ...shortcutSettings, mode: 'production', platform: 'darwin' },
+    shortcuts: { ...shortcutSettings, quickPopup: 'Control+Alt+K', note: null },
+    cleanupPending: false,
   })
-  shortcuts.save.mockResolvedValueOnce({ kind: 'error', code: 'UNAVAILABLE' })
-  fireEvent.click(button('환경 설정'))
-  const field = await screen.findByRole<HTMLSelectElement>('combobox', {
-    name: '갈피 꽂기 단축키 보조 키',
+  changeSelect(popupModifier, 'Control+Alt')
+  changeSelect(shortcutKey('빠른 팝업'), 'K')
+  const noteModifier = await shortcutModifier('갈피 꽂기')
+  expect(noteModifier.value).toBe('Control+Alt')
+  changeSelect(noteModifier, '')
+  changeSelect(await screen.findByRole('combobox', { name: '기본 에디터' }), 'pycharm')
+  changeSelect(screen.getByRole('combobox', { name: '기본 터미널' }), 'powershell')
+  expect(settings.save).not.toHaveBeenCalled()
+  fireEvent.click(saveSettings())
+
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  expect(settings.save).toHaveBeenCalledExactlyOnceWith({
+    editor: 'pycharm',
+    terminal: 'powershell',
+    quickPopup: 'Control+Alt+K',
+    note: null,
   })
-  const shortcut = within(screen.getByRole('group', { name: '갈피 꽂기', description: '미등록' }))
-  expect(shortcut.getByRole('combobox', { name: '갈피 꽂기 단축키 보조 키' })).toBe(field)
-  fireEvent.change(field, { target: { value: 'Command+Alt' } })
-  fireEvent.click(button('갈피 꽂기 단축키 저장'))
-  expect((await screen.findByRole('alert')).textContent).toContain('다른 앱')
-  expect(field.value).toBe('Control+Alt')
-  expect(screen.getByRole('dialog')).toBeTruthy()
+  expect(launcher.saveTool).not.toHaveBeenCalled()
+  expect(shortcuts.save).not.toHaveBeenCalled()
 })
 
-test('requires a complete key combination and keeps the other draft when a duplicate is rejected', async () => {
+test('respects a user focus change during shortcut retry', async () => {
   setupDialog()
   const { shortcuts } = setup()
-  shortcuts.save.mockResolvedValueOnce({ kind: 'error', code: 'DUPLICATE' })
+  shortcuts.read.mockRejectedValueOnce(new Error('Read failed'))
   fireEvent.click(button('환경 설정'))
-  const modifier = await screen.findByRole('combobox', { name: '빠른 팝업 단축키 보조 키' })
-  const key = screen.getByRole('combobox', { name: '빠른 팝업 단축키 문자 또는 숫자' })
-  const save = button('빠른 팝업 단축키 저장')
-  fireEvent.change(modifier, { target: { value: 'Control+Alt' } })
-  fireEvent.click(save)
-  expect(shortcuts.save).not.toHaveBeenCalled()
-  const other = screen.getByRole<HTMLSelectElement>('combobox', {
-    name: '갈피 꽂기 단축키 문자 또는 숫자',
+  const retry = await screen.findByRole('button', { name: '단축키 다시 확인' })
+  retry.focus()
+  fireEvent.click(retry)
+  const editor = screen.getByRole('combobox', { name: '기본 에디터' })
+  editor.focus()
+  await shortcutModifier('갈피 꽂기')
+  expect(document.activeElement === editor).toBe(true)
+})
+
+test('clears an old shortcut read failure on a confirmed tool save', async () => {
+  setupDialog()
+  const { launcher, shortcuts } = setup()
+  shortcuts.read.mockRejectedValueOnce(new Error('Read failed'))
+  fireEvent.click(button('환경 설정'))
+  await screen.findByText('단축키 설정을 불러오지 못했습니다.')
+  changeSelect(screen.getByRole('combobox', { name: '기본 에디터' }), 'pycharm')
+  launcher.launchSettings.mockRejectedValueOnce(new Error('Read failed'))
+  fireEvent.click(saveSettings())
+  await screen.findByText('변경사항을 저장했습니다.')
+  await shortcutModifier('갈피 꽂기')
+  expect(screen.queryByText('단축키 설정을 불러오지 못했습니다.')).toBeNull()
+})
+
+test('can discard a missing tool without discarding an unrelated shortcut', async () => {
+  setupDialog()
+  const { launcher, settings } = setup()
+  fireEvent.click(button('환경 설정'))
+  changeSelect(await shortcutModifier('갈피 꽂기'), '')
+  const editor = screen.getByRole('combobox', { name: '기본 에디터' })
+  changeSelect(editor, 'pycharm')
+  expect(within(editor).queryByRole('option', { name: '변경 취소' })).toBeTruthy()
+  launcher.launchSettings.mockResolvedValueOnce({ available: [], editor: null, terminal: null })
+  fireEvent.click(button('설치된 도구 다시 찾기'))
+  await screen.findByText('PyCharm (사용할 수 없음)')
+  expect(saveSettings().disabled).toBe(true)
+  expect(within(editor).queryByRole('option', { name: '변경 취소' })).toBeTruthy()
+  changeSelect(editor, '')
+  fireEvent.click(saveSettings())
+  await waitFor(() => expect(settings.save).toHaveBeenCalledExactlyOnceWith({ note: null }))
+})
+
+test('shows the saved tool even when the follow-up read fails', async () => {
+  setupDialog()
+  const { launcher } = setup()
+  fireEvent.click(button('환경 설정'))
+  await shortcutModifier('갈피 꽂기')
+  const editor = screen.getByRole<HTMLSelectElement>('combobox', { name: '기본 에디터' })
+  changeSelect(editor, 'pycharm')
+  launcher.launchSettings.mockRejectedValueOnce(new Error('Read failed'))
+  fireEvent.click(saveSettings())
+  await screen.findByText('변경사항을 저장했습니다.')
+  expect(editor.value).toBe('pycharm')
+})
+
+test('moves focus to a save error without a specific field', async () => {
+  setupDialog()
+  const { settings, launcher } = setup()
+  fireEvent.click(button('환경 설정'))
+  changeSelect(await shortcutModifier('갈피 꽂기'), '')
+  settings.save.mockResolvedValueOnce({ kind: 'error', code: 'BUSY' })
+  fireEvent.click(saveSettings())
+  const alert = await within(settingsDialog()).findByRole('alert')
+  expect(document.activeElement === alert).toBe(true)
+  const rescan = button('설치된 도구 다시 찾기')
+  launcher.launchSettings.mockResolvedValueOnce({
+    available: ['pycharm'],
+    editor: null,
+    terminal: null,
   })
-  fireEvent.change(other, { target: { value: '7' } })
-  fireEvent.change(key, { target: { value: 'J' } })
-  fireEvent.click(save)
-  expect((await screen.findByRole('alert')).textContent).toContain('다른 동작')
+  rescan.focus()
+  await act(async () => {
+    fireEvent.click(rescan)
+  })
+  expect(document.activeElement === rescan).toBe(true)
+})
+
+test('focuses the occupied shortcut and retains every draft for a corrected save', async () => {
+  setupDialog()
+  const initial = { ...shortcutSettings, mode: 'production', platform: 'darwin' } as const
+  const { settings } = setup([], projects, undefined, { footerShortcuts: initial })
+  settings.save.mockResolvedValueOnce({ kind: 'error', code: 'UNAVAILABLE', field: 'note' })
+  fireEvent.click(button('환경 설정'))
+  const modifier = await shortcutModifier('갈피 꽂기')
+  const shortcut = within(screen.getByRole('group', { name: '갈피 꽂기', description: '미등록' }))
+  const key = shortcutKey('갈피 꽂기')
+  const editor = screen.getByRole<HTMLSelectElement>('combobox', { name: '기본 에디터' })
+  changeSelect(editor, 'pycharm')
+  changeSelect(modifier, 'Command+Alt')
+  fireEvent.click(saveSettings())
+
+  expect((await shortcut.findByRole('alert')).textContent).toContain('다른 앱')
+  expect(shortcut.queryByText('미등록')).toBeNull()
+  expect([modifier, key]).toContain(document.activeElement)
+  expect(modifier.value).toBe('Command+Alt')
+  expect(key.value).toBe('J')
+  expect(editor.value).toBe('pycharm')
+  expect(settings.save).toHaveBeenCalledExactlyOnceWith({
+    editor: 'pycharm',
+    note: 'Command+Alt+J',
+  })
+
+  settings.save.mockResolvedValueOnce({
+    kind: 'ok',
+    shortcuts: { ...initial, note: 'Command+Alt+7' },
+    cleanupPending: false,
+  })
+  changeSelect(key, '7')
+  fireEvent.click(saveSettings())
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  expect(settings.save).toHaveBeenCalledTimes(2)
+  expect(settings.save).toHaveBeenLastCalledWith({ editor: 'pycharm', note: 'Command+Alt+7' })
+})
+
+test('blocks incomplete and duplicate final combinations without losing the other draft', async () => {
+  setupDialog()
+  const { settings } = setup()
+  fireEvent.click(button('환경 설정'))
+  const modifier = await shortcutModifier('빠른 팝업')
+  const key = shortcutKey('빠른 팝업')
+  const other = shortcutKey('갈피 꽂기')
+  expect(saveSettings().disabled).toBe(true)
+  changeSelect(modifier, 'Control+Alt')
+  fireEvent.click(saveSettings())
+  expect(settings.save).not.toHaveBeenCalled()
+
+  changeSelect(other, '7')
+  changeSelect(key, '7')
+  fireEvent.click(saveSettings())
+  expect((await within(settingsDialog()).findByRole('alert')).textContent).toContain('다른 동작')
+  expect([modifier, key, other, await shortcutModifier('갈피 꽂기')]).toContain(
+    document.activeElement,
+  )
   expect(other.value).toBe('7')
-  expect(shortcuts.save).toHaveBeenCalledExactlyOnceWith('quickPopup', 'Control+Alt+J')
+  expect(key.value).toBe('7')
+  expect(settings.save).not.toHaveBeenCalled()
+})
+
+test('submits swapped shortcuts together despite an intermediate duplicate', async () => {
+  setupDialog()
+  const initial = { ...shortcutSettings, quickPopup: 'Control+Alt+K' }
+  const { settings } = setup([], projects, undefined, { footerShortcuts: initial })
+  settings.save.mockResolvedValueOnce({
+    kind: 'ok',
+    shortcuts: { ...initial, quickPopup: 'Control+Alt+J', note: 'Control+Alt+K' },
+    cleanupPending: false,
+  })
+  fireEvent.click(button('환경 설정'))
+  await shortcutModifier('빠른 팝업')
+  changeSelect(shortcutKey('빠른 팝업'), 'J')
+  changeSelect(shortcutKey('갈피 꽂기'), 'K')
+  expect(settings.save).not.toHaveBeenCalled()
+  fireEvent.click(saveSettings())
+
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  expect(settings.save).toHaveBeenCalledExactlyOnceWith({
+    quickPopup: 'Control+Alt+J',
+    note: 'Control+Alt+K',
+  })
 })
 
 test.each(['ok', 'error'] as const)(
-  'waits for a shortcut save to finish before closing on %s',
+  'blocks repeated saves and dismissal while awaiting a settings save with %s result',
   async (kind) => {
     setupDialog()
-    const { shortcuts } = setup()
-    let finish!: () => void
-    shortcuts.save.mockReturnValueOnce(
+    const { settings } = setup()
+    let finish!: (result: SettingsResult) => void
+    settings.save.mockReturnValueOnce(
       new Promise((resolve) => {
-        finish = () =>
-          resolve(
-            kind === 'ok'
-              ? { kind, settings: { ...shortcutSettings, note: 'Control+Shift+J' } }
-              : { kind, code: 'UNAVAILABLE' },
-          )
+        finish = resolve
       }),
     )
-    fireEvent.click(button('환경 설정'))
-    const field = await screen.findByRole('combobox', { name: '갈피 꽂기 단축키 보조 키' })
-    fireEvent.change(field, { target: { value: 'Control+Shift' } })
-    fireEvent.click(button('갈피 꽂기 단축키 저장'))
-    const dialog = screen.getByRole('dialog')
+    const trigger = button('환경 설정')
+    fireEvent.click(trigger)
+    const modifier = await shortcutModifier('갈피 꽂기')
+    changeSelect(modifier, 'Control+Shift')
+    const save = saveSettings()
+    fireEvent.click(save)
+    fireEvent.click(save)
+    expect(settings.save).toHaveBeenCalledExactlyOnceWith({ note: 'Control+Shift+J' })
+    expect(save.disabled).toBe(true)
+    expect(modifier.disabled).toBe(true)
+    const dialog = settingsDialog()
     fireEvent(dialog, new Event('cancel', { cancelable: true }))
-    expect(screen.getByRole('dialog')).toBe(dialog)
+    expect(settingsDialog()).toBe(dialog)
     fireEvent.click(button('닫기'))
-    expect(screen.getByRole('dialog')).toBe(dialog)
-    await act(async () => finish())
-    if (kind === 'error') expect(screen.getByRole('alert').textContent).toContain('다른 앱')
-    else expect(screen.getByText('갈피 꽂기 단축키를 저장했습니다.')).toBeTruthy()
-    if (kind === 'error') fireEvent(dialog, new Event('cancel', { cancelable: true }))
-    else fireEvent.click(button('닫기'))
+    expect(settingsDialog()).toBe(dialog)
+    fireEvent.click(button('취소'))
+    expect(settingsDialog()).toBe(dialog)
+    await act(async () =>
+      finish(
+        kind === 'ok'
+          ? {
+              kind,
+              shortcuts: { ...shortcutSettings, note: 'Control+Shift+J' },
+              cleanupPending: false,
+            }
+          : { kind, code: 'UNAVAILABLE', field: 'note' },
+      ),
+    )
+    if (kind === 'error') {
+      expect(within(dialog).getByRole('alert').textContent).toContain('다른 앱')
+      expect(saveSettings().disabled).toBe(false)
+      fireEvent(dialog, new Event('cancel', { cancelable: true }))
+    }
     expect(screen.queryByRole('dialog')).toBeNull()
+    expect(document.activeElement).toBe(trigger)
   },
 )
 
-test('rechecks shortcut settings after a lost save response without repeating the write', async () => {
+test('rechecks committed shortcuts after a lost save response without repeating the write', async () => {
   setupDialog()
-  const { shortcuts } = setup()
-  shortcuts.save.mockRejectedValueOnce(new Error('Lost response'))
+  const { settings, shortcuts } = setup()
+  settings.save.mockRejectedValueOnce(new Error('Lost response'))
   fireEvent.click(button('환경 설정'))
   const initialFocus = document.activeElement
-  const field = await screen.findByRole('combobox', { name: '갈피 꽂기 단축키 보조 키' })
+  const noteModifier = await shortcutModifier('갈피 꽂기')
   expect(document.activeElement).toBe(initialFocus)
-  fireEvent.change(screen.getByRole('combobox', { name: '빠른 팝업 단축키 보조 키' }), {
-    target: { value: 'Control+Alt' },
-  })
-  fireEvent.change(screen.getByRole('combobox', { name: '빠른 팝업 단축키 문자 또는 숫자' }), {
-    target: { value: '7' },
-  })
-  fireEvent.change(field, { target: { value: 'Control+Shift' } })
-  fireEvent.click(button('갈피 꽂기 단축키 저장'))
+  changeSelect(await shortcutModifier('빠른 팝업'), 'Control+Alt')
+  changeSelect(shortcutKey('빠른 팝업'), '7')
+  changeSelect(noteModifier, 'Control+Shift')
+  fireEvent.click(saveSettings())
   expect((await screen.findByRole('alert')).textContent).toContain('저장 결과')
+  expect(saveSettings().disabled).toBe(true)
   expect(document.activeElement).toBe(button('단축키 다시 확인'))
   shortcuts.read.mockResolvedValueOnce({
     kind: 'ok',
-    settings: { ...shortcutSettings, note: 'Control+Shift+J' },
+    settings: { ...shortcutSettings, quickPopup: 'Control+Alt+7', note: 'Control+Shift+J' },
   })
   fireEvent.click(button('단축키 다시 확인'))
-  const restored = await screen.findByRole<HTMLSelectElement>('combobox', {
-    name: '갈피 꽂기 단축키 보조 키',
+  await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
+  expect((await shortcutModifier('갈피 꽂기')).value).toBe('Control+Shift')
+  expect(shortcutKey('빠른 팝업').value).toBe('7')
+  expect(saveSettings().disabled).toBe(true)
+  expect(settings.save).toHaveBeenCalledExactlyOnceWith({
+    quickPopup: 'Control+Alt+7',
+    note: 'Control+Shift+J',
   })
-  expect(restored.value).toBe('Control+Shift')
-  expect(document.activeElement).toBe(restored)
-  expect(
-    screen.getByRole<HTMLSelectElement>('combobox', {
-      name: '빠른 팝업 단축키 문자 또는 숫자',
-    }).value,
-  ).toBe('7')
-  expect(shortcuts.save).toHaveBeenCalledTimes(1)
 })
 
 test('offers a retry while the previous shortcut is being released on read and save', async () => {
   setupDialog()
-  const { shortcuts } = setup()
+  const { settings, shortcuts } = setup()
   const pending = { kind: 'error', code: 'CLEANUP_PENDING' } as const
   shortcuts.read.mockResolvedValueOnce(pending)
   fireEvent.click(button('환경 설정'))
@@ -596,20 +755,53 @@ test('offers a retry while the previous shortcut is being released on read and s
   expect((await screen.findByRole('alert')).textContent).toContain('단축키 해제')
   expect(document.activeElement).toBe(initialFocus)
   fireEvent.click(button('단축키 다시 확인'))
-  const modifier = await screen.findByRole('combobox', { name: '빠른 팝업 단축키 보조 키' })
+  const modifier = await shortcutModifier('빠른 팝업')
   expect(document.activeElement).toBe(modifier)
-  fireEvent.change(modifier, { target: { value: 'Control+Shift' } })
-  fireEvent.change(screen.getByRole('combobox', { name: '빠른 팝업 단축키 문자 또는 숫자' }), {
-    target: { value: 'K' },
-  })
-  shortcuts.save.mockResolvedValueOnce(pending)
-  fireEvent.click(button('빠른 팝업 단축키 저장'))
+  changeSelect(modifier, 'Control+Shift')
+  changeSelect(shortcutKey('빠른 팝업'), 'K')
+  settings.save.mockResolvedValueOnce(pending)
+  fireEvent.click(saveSettings())
   expect((await screen.findByRole('alert')).textContent).toContain('단축키 해제')
   expect(document.activeElement).toBe(button('단축키 다시 확인'))
+  expect(saveSettings().disabled).toBe(true)
   fireEvent.click(button('단축키 다시 확인'))
-  const restored = await screen.findByRole('combobox', { name: '빠른 팝업 단축키 보조 키' })
+  await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
+  const restored = await shortcutModifier('빠른 팝업')
   expect(document.activeElement).toBe(restored)
-  expect(shortcuts.save).toHaveBeenCalledTimes(1)
+  expect(restored.value).toBe('Control+Shift')
+  expect(shortcutKey('빠른 팝업').value).toBe('K')
+  expect(settings.save).toHaveBeenCalledExactlyOnceWith({ quickPopup: 'Control+Shift+K' })
+
+  settings.save.mockResolvedValueOnce({
+    kind: 'ok',
+    shortcuts: { ...shortcutSettings, quickPopup: 'Control+Shift+K' },
+    cleanupPending: false,
+  })
+  fireEvent.click(saveSettings())
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  expect(settings.save).toHaveBeenCalledTimes(2)
+  expect(settings.save).toHaveBeenLastCalledWith({ quickPopup: 'Control+Shift+K' })
+})
+
+test('rechecks pending shortcut cleanup after committing settings without saving again', async () => {
+  setupDialog()
+  const { settings, shortcuts } = setup()
+  const committed = { ...shortcutSettings, note: 'Control+Shift+J' }
+  settings.save.mockResolvedValueOnce({ kind: 'ok', shortcuts: committed, cleanupPending: true })
+  fireEvent.click(button('환경 설정'))
+  changeSelect(await shortcutModifier('갈피 꽂기'), 'Control+Shift')
+  fireEvent.click(saveSettings())
+
+  expect((await screen.findByRole('alert')).textContent).toContain('단축키 해제')
+  expect(settingsDialog()).toBeTruthy()
+  expect(saveSettings().disabled).toBe(true)
+  shortcuts.read.mockResolvedValueOnce({ kind: 'ok', settings: committed })
+  fireEvent.click(button('단축키 다시 확인'))
+
+  await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
+  expect((await shortcutModifier('갈피 꽂기')).value).toBe('Control+Shift')
+  expect(saveSettings().disabled).toBe(true)
+  expect(settings.save).toHaveBeenCalledExactlyOnceWith({ note: 'Control+Shift+J' })
 })
 
 test('uses functional launch labels and reveals the actual tool on keyboard focus or hover', async () => {
@@ -683,9 +875,60 @@ test('keeps missing or unavailable launch tools visible', async () => {
   expect(screen.queryByRole('tooltip')).toBeNull()
 })
 
+test('saves a changed editor only through the settings footer', async () => {
+  setupDialog()
+  const { launcher, settings } = setup()
+  await screen.findByText('/work/a')
+  fireEvent.click(button('환경 설정'))
+  const editor = await screen.findByRole('combobox', { name: '기본 에디터' })
+
+  fireEvent.change(editor, { target: { value: 'pycharm' } })
+  expect(settings.save).not.toHaveBeenCalled()
+  expect(launcher.saveTool).not.toHaveBeenCalled()
+  fireEvent.click(saveSettings())
+
+  await waitFor(() => expect(settings.save).toHaveBeenCalledExactlyOnceWith({ editor: 'pycharm' }))
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  expect(
+    screen.queryByText('변경사항을 저장했습니다.', { selector: '[role="status"]' }),
+  ).toBeTruthy()
+  expect(launcher.saveTool).not.toHaveBeenCalled()
+})
+
+test.each(['취소', '닫기', 'Escape'])(
+  'discards changed tools and shortcuts through %s',
+  async (action) => {
+    setupDialog()
+    const { launcher, settings, shortcuts } = setup()
+    await screen.findByText('/work/a')
+    const trigger = button('환경 설정')
+    fireEvent.click(trigger)
+    const editor = await screen.findByRole<HTMLSelectElement>('combobox', { name: '기본 에디터' })
+    const initialEditor = editor.value
+    const modifier = await shortcutModifier('갈피 꽂기')
+    changeSelect(editor, 'pycharm')
+    changeSelect(modifier, 'Control+Shift')
+    expect(saveSettings().disabled).toBe(false)
+    if (action === 'Escape') fireEvent(settingsDialog(), new Event('cancel', { cancelable: true }))
+    else fireEvent.click(button(action))
+
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(document.activeElement).toBe(trigger)
+    fireEvent.click(trigger)
+    expect(
+      (await screen.findByRole<HTMLSelectElement>('combobox', { name: '기본 에디터' })).value,
+    ).toBe(initialEditor)
+    expect((await shortcutModifier('갈피 꽂기')).value).toBe('Control+Alt')
+    expect(saveSettings().disabled).toBe(true)
+    expect(settings.save).not.toHaveBeenCalled()
+    expect(launcher.saveTool).not.toHaveBeenCalled()
+    expect(shortcuts.save).not.toHaveBeenCalled()
+  },
+)
+
 test('recovers from an unconfigured editor without launching again or losing the current draft', async () => {
   setupDialog()
-  const { launcher, projectApi } = setup()
+  const { launcher, projectApi, settings } = setup()
   await screen.findByText(/첫 갈피/)
   fireEvent.click(button('갈피 꽂기'))
   const draft = screen.getByRole<HTMLInputElement>('textbox', { name: '갈피 내용' })
@@ -697,14 +940,19 @@ test('recovers from an unconfigured editor without launching again or losing the
   expect(launcher.launchProject).toHaveBeenCalledWith('a', 'editor')
   expect(projectApi.list).toHaveBeenCalledTimes(1)
   fireEvent.click(button('도구 설정으로 이동'))
-  const settings = screen.getByRole('dialog', { name: '환경 설정' })
-  const editor = within(settings).getByRole<HTMLSelectElement>('combobox', { name: '기본 에디터' })
+  const editor = within(settingsDialog()).getByRole<HTMLSelectElement>('combobox', {
+    name: '기본 에디터',
+  })
   expect(document.activeElement).toBe(editor)
-  fireEvent.change(editor, { target: { value: 'pycharm' } })
-  await waitFor(() => expect(editor.value).toBe('pycharm'))
-  expect(launcher.saveTool).toHaveBeenCalledWith('editor', 'pycharm')
-  fireEvent.click(within(settings).getByRole('button', { name: '닫기' }))
-  expect(screen.queryByRole('dialog')).toBeNull()
+  changeSelect(editor, 'pycharm')
+  launcher.launchSettings.mockResolvedValueOnce({
+    available: ['pycharm', 'terminal'],
+    editor: 'pycharm',
+    terminal: 'terminal',
+  })
+  fireEvent.click(saveSettings())
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  expect(settings.save).toHaveBeenCalledExactlyOnceWith({ editor: 'pycharm' })
   expect(document.activeElement).toBe(launch)
   expect(screen.queryByRole('alert')).toBeNull()
   expect(draft.value).toBe('실행 실패 후에도 남는 초안')
@@ -714,7 +962,7 @@ test('recovers from an unconfigured editor without launching again or losing the
 
 test('blocks duplicate launches and refreshes recent activity after a recorded successful launch', async () => {
   setupDialog()
-  const { launcher, projectApi, select } = setup()
+  const { launcher, projectApi, select, settings } = setup()
   let finish!: (result: { ok: true; lastOpenedAt: number }) => void
   launcher.launchProject.mockReturnValueOnce(
     new Promise((resolve) => {
@@ -728,12 +976,13 @@ test('blocks duplicate launches and refreshes recent activity after a recorded s
   fireEvent.click(launch)
   expect(launcher.launchProject).toHaveBeenCalledExactlyOnceWith('b', 'terminal')
   fireEvent.click(button('환경 설정'))
-  const settings = within(screen.getByRole('dialog', { name: '환경 설정' }))
-  fireEvent.change(settings.getByRole('combobox', { name: '기본 에디터' }), {
+  const fields = within(settingsDialog())
+  fireEvent.change(fields.getByRole('combobox', { name: '기본 에디터' }), {
     target: { value: 'pycharm' },
   })
-  expect(launcher.saveTool).not.toHaveBeenCalled()
-  fireEvent.click(settings.getByRole('button', { name: '닫기' }))
+  fireEvent.click(saveSettings())
+  expect(settings.save).not.toHaveBeenCalled()
+  fireEvent.click(fields.getByRole('button', { name: '닫기' }))
   projectApi.list.mockResolvedValueOnce({
     kind: 'list',
     projects: [projects[0], { ...projects[1], lastOpenedAt: 3000 }],
@@ -745,11 +994,11 @@ test('blocks duplicate launches and refreshes recent activity after a recorded s
   expect(screen.getByText('/work/b')).toBeTruthy()
 })
 
-test('blocks launching with stale settings after closing the dialog during a failed save', async () => {
+test('blocks launching with stale tool settings after closing on an unknown save result', async () => {
   setupDialog()
-  const { launcher } = setup()
+  const { launcher, settings } = setup()
   let fail!: (error: Error) => void
-  launcher.saveTool.mockReturnValueOnce(
+  settings.save.mockReturnValueOnce(
     new Promise((_, reject) => {
       fail = reject
     }),
@@ -757,27 +1006,36 @@ test('blocks launching with stale settings after closing the dialog during a fai
 
   await screen.findByText('/work/a')
   fireEvent.click(button('환경 설정'))
-  const fields = within(screen.getByRole('dialog', { name: '환경 설정' }))
+  const fields = within(settingsDialog())
   fireEvent.change(fields.getByRole('combobox', { name: '기본 에디터' }), {
     target: { value: 'pycharm' },
   })
+  fireEvent.click(saveSettings())
+  expect(settings.save).toHaveBeenCalledExactlyOnceWith({ editor: 'pycharm' })
   fireEvent.click(fields.getByRole('button', { name: '닫기' }))
+  expect(settingsDialog()).toBeTruthy()
   fireEvent.click(button('에디터 열기'))
   expect(launcher.launchProject).not.toHaveBeenCalled()
 
   await act(async () => fail(new Error('Lost response')))
+  expect((await fields.findByRole('alert')).textContent).toContain('저장 결과')
+  fireEvent.click(fields.getByRole('button', { name: '닫기' }))
+  expect(screen.queryByRole('dialog')).toBeNull()
   fireEvent.click(button('에디터 열기'))
   expect(launcher.launchProject).not.toHaveBeenCalled()
   fireEvent.click(button('환경 설정'))
-  const recovery = within(screen.getByRole('dialog', { name: '환경 설정' }))
+  const recovery = within(settingsDialog())
   launcher.launchSettings.mockResolvedValueOnce({
     available: ['pycharm'],
     editor: 'pycharm',
     terminal: null,
   })
   fireEvent.click(recovery.getByRole('button', { name: '설치된 도구 다시 찾기' }))
-  const editor = recovery.getByRole<HTMLSelectElement>('combobox', { name: '기본 에디터' })
-  await waitFor(() => expect(editor.value).toBe('pycharm'))
+  await waitFor(() =>
+    expect(recovery.getByRole<HTMLSelectElement>('combobox', { name: '기본 에디터' }).value).toBe(
+      'pycharm',
+    ),
+  )
   fireEvent.click(recovery.getByRole('button', { name: '닫기' }))
   fireEvent.click(button('에디터 열기'))
   expect(launcher.launchProject).toHaveBeenCalledExactlyOnceWith('a', 'editor')
@@ -800,7 +1058,7 @@ test('waits for the initial settings read before allowing an execution request',
 
 test('retains an unavailable editor warning after changing only the terminal', async () => {
   setupDialog()
-  const { launcher } = setup(
+  const { launcher, settings } = setup(
     [],
     projects,
     Promise.resolve({ available: ['pycharm', 'terminal'], editor: 'pycharm', terminal: null }),
@@ -811,9 +1069,15 @@ test('retains an unavailable editor warning after changing only the terminal', a
   fireEvent.click(button('도구 설정으로 이동'))
   const dialog = within(screen.getByRole('dialog'))
   const terminal = dialog.getByRole<HTMLSelectElement>('combobox', { name: '기본 터미널' })
-  fireEvent.change(terminal, { target: { value: 'terminal' } })
-  await waitFor(() => expect(terminal.value).toBe('terminal'))
-  fireEvent.click(dialog.getByRole('button', { name: '닫기' }))
+  changeSelect(terminal, 'terminal')
+  launcher.launchSettings.mockResolvedValueOnce({
+    available: ['pycharm', 'terminal'],
+    editor: 'pycharm',
+    terminal: 'terminal',
+  })
+  fireEvent.click(saveSettings())
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  expect(settings.save).toHaveBeenCalledExactlyOnceWith({ terminal: 'terminal' })
   expect(screen.queryByRole('alert')).toBeTruthy()
 })
 test('clears the unavailable notice after a rescan finds the configured tool again', async () => {

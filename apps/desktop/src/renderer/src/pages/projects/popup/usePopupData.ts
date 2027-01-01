@@ -10,6 +10,7 @@ const options = {
   refetchOnWindowFocus: false,
   refetchOnReconnect: false,
 } as const
+const toolSettingsKey = ['popup', 'tools'] as const
 
 export function usePopupProjects() {
   const client = useQueryClient()
@@ -32,6 +33,14 @@ export function usePopupProjects() {
 export function usePopupPreview(projectId: string | undefined, active: boolean) {
   const client = useQueryClient()
   const enabled = active && Boolean(projectId)
+  useEffect(
+    () =>
+      api.popup.onToolsChanged(() => {
+        // Clear stale labels and discard any read that started before the save.
+        void client.resetQueries({ queryKey: toolSettingsKey })
+      }),
+    [client],
+  )
   useEffect(() => {
     if (!active) return
     const subscribe = (kind: 'status' | 'notes') =>
@@ -73,7 +82,7 @@ export function usePopupPreview(projectId: string | undefined, active: boolean) 
   })
   const settings = useQuery({
     ...options,
-    queryKey: ['popup', 'tools'],
+    queryKey: toolSettingsKey,
     enabled: active,
     queryFn: () => api.launcher.launchSettings(false),
   })

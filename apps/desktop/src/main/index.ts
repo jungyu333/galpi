@@ -17,7 +17,7 @@ import { createProjectRepository } from './modules/projects/repository'
 import { installStatus } from './electron/status'
 import { installCapture } from './electron/capture'
 import { installPopup } from './electron/popup'
-import { channels, noteChannels, statusChannels } from '../shared/channels'
+import { channels, noteChannels, popupChannels, statusChannels } from '../shared/channels'
 import { createStatusService } from './modules/status/service'
 import { installProjects } from './electron/projects'
 import { createWindowManager } from './electron/window'
@@ -229,10 +229,11 @@ async function start(): Promise<void> {
   let openPopup = () => {
     openPending = true
   }
-  function notify(target: BrowserWindow, channel: string, id: string) {
+  function notify(target: BrowserWindow, channel: string, ...args: [] | [id: string]) {
     if (target.isDestroyed()) return
     const contents = target.webContents
-    if (!contents.isDestroyed() && contents.getURL() === rendererUrl) contents.send(channel, id)
+    if (!contents.isDestroyed() && contents.getURL() === rendererUrl)
+      contents.send(channel, ...args)
   }
   windows.attach(window, environment.name, blackTrayIcon, whiteTrayIcon)
   // Test builds must never start a real editor or terminal.
@@ -328,13 +329,23 @@ async function start(): Promise<void> {
     app.once(
       'before-quit',
       installShortcuts(window, rendererUrl, platform, shortcuts, {
-        save({ editor, terminal, ...keys }) {
+        async save({ editor, terminal, ...keys }) {
           const tools = { ...(editor && { editor }), ...(terminal && { terminal }) }
-          return launcher.withSettings(tools, (resolved) =>
+          const result = await launcher.withSettings(tools, (resolved) =>
             shortcuts.applySettings(keys, (changes) =>
               saveProfileSettings(database.client, resolved, changes),
             ),
           )
+          if (result.kind === 'ok' && (editor || terminal)) {
+            for (const preview of previews) {
+              try {
+                notify(preview, popupChannels.toolsChanged)
+              } catch {
+                // A closing popup cannot undo the committed settings.
+              }
+            }
+          }
+          return result
         },
       }),
     )

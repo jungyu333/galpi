@@ -2,7 +2,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, expect, test, vi } from 'vitest'
-import type { LaunchResult } from '../../../../../shared/launcher'
+import type { LaunchResult, LaunchSettings } from '../../../../../shared/launcher'
 import type { Note } from '../../../../../shared/notes'
 import { QuickPopup } from './QuickPopup'
 
@@ -23,8 +23,20 @@ const note = (content: string, attributes: Partial<Note>): Note => ({
   ...attributes,
 })
 
-function mount(notes: Note[] = [], ahead: number | null = null, entries = projects) {
+const initialSettings: LaunchSettings = {
+  available: ['vscode', 'pycharm', 'powershell'],
+  editor: 'vscode',
+  terminal: 'powershell',
+}
+
+function mount(
+  notes: Note[] = [],
+  ahead: number | null = null,
+  entries = projects,
+  launchSettings = vi.fn<() => Promise<LaunchSettings>>().mockResolvedValue(initialSettings),
+) {
   let signal!: (active: boolean) => void
+  let signalToolsChanged: (() => void) | undefined
   const subscribe = () => () => {}
   const dismiss = vi.fn().mockResolvedValue(undefined)
   const dashboard = vi.fn().mockResolvedValue(undefined)
@@ -43,6 +55,10 @@ function mount(notes: Note[] = [], ahead: number | null = null, entries = projec
     popup: {
       onActive: (listener: typeof signal) => {
         signal = listener
+        return subscribe()
+      },
+      onToolsChanged(listener: () => void) {
+        signalToolsChanged = listener
         return subscribe()
       },
       dismiss,
@@ -71,11 +87,7 @@ function mount(notes: Note[] = [], ahead: number | null = null, entries = projec
     notes: { list: notesList, onChanged: subscribe },
     launcher: {
       launchProject,
-      launchSettings: async () => ({
-        available: ['vscode', 'powershell'],
-        editor: 'vscode',
-        terminal: 'powershell',
-      }),
+      launchSettings,
     },
   })
   const client = new QueryClient()
@@ -86,12 +98,43 @@ function mount(notes: Note[] = [], ahead: number | null = null, entries = projec
   )
   const active = (value: boolean) => act(() => signal(value))
   active(true)
-  return { active, dismiss, dashboard, launchProject, list, notesList }
+  const toolsChanged = () => act(() => signalToolsChanged?.())
+  return {
+    active,
+    dismiss,
+    dashboard,
+    launchProject,
+    list,
+    notesList,
+    toolsChanged,
+    launchSettings,
+  }
 }
 
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
+})
+
+test('refreshes tool labels when saved settings supersede a pending popup read', async () => {
+  let finish!: (settings: LaunchSettings) => void
+  const launchSettings = vi
+    .fn<() => Promise<LaunchSettings>>()
+    .mockReturnValueOnce(
+      new Promise((resolve) => {
+        finish = resolve
+      }),
+    )
+    .mockResolvedValue({ ...initialSettings, editor: 'pycharm' })
+  const { toolsChanged } = mount([], null, projects, launchSettings)
+  await waitFor(() => expect(launchSettings).toHaveBeenCalledOnce())
+  toolsChanged()
+  const changedEditor = () =>
+    screen.findByRole('button', { name: '에디터 열기', description: 'PyCharm' })
+  await changedEditor()
+  await act(async () => finish(initialSettings))
+  expect(await changedEditor()).toBeTruthy()
+  expect(launchSettings).toHaveBeenCalledTimes(2)
 })
 
 test('dismisses from outside the input without interrupting composition', () => {

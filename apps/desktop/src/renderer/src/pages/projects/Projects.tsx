@@ -1,4 +1,5 @@
 import {
+  useCallback,
   useEffect,
   useEffectEvent,
   useLayoutEffect,
@@ -65,22 +66,30 @@ export function Projects({ selected, select }: Props) {
     kind?: ToolKind
   }>()
   const settingsButton = useRef<HTMLButtonElement>(null)
+  const [settingsSaved, setSettingsSaved] = useState(false)
   const [shortcuts, setShortcuts] = useState<ShortcutSettings>()
+  const shortcutsRevision = useRef(0)
+  const publishShortcuts = useCallback((settings?: ShortcutSettings) => {
+    shortcutsRevision.current += 1
+    setShortcuts(settings)
+  }, [])
   useEffect(() => {
-    if (settingsEntry || !api.shortcuts) return
+    if (!api.shortcuts) return
     let current = true
+    const revision = shortcutsRevision.current
     void api.shortcuts.read().then(
       (result) => {
-        if (current) setShortcuts(result.kind === 'ok' ? result.settings : undefined)
+        if (current && revision === shortcutsRevision.current)
+          setShortcuts(result.kind === 'ok' ? result.settings : undefined)
       },
       () => {
-        if (current) setShortcuts(undefined)
+        if (current && revision === shortcutsRevision.current) setShortcuts(undefined)
       },
     )
     return () => {
       current = false
     }
-  }, [settingsEntry])
+  }, [])
   const popupButton = useRef<HTMLButtonElement>(null)
   const restore = useRef<HTMLButtonElement | undefined>(undefined)
   const [search, setSearch] = useState('')
@@ -115,6 +124,7 @@ export function Projects({ selected, select }: Props) {
     }
   }, [settingsEntry])
   function openSettings(element: HTMLButtonElement, kind?: ToolKind) {
+    setSettingsSaved(false)
     setSettingsEntry({ element, kind })
   }
   useEffect(() => {
@@ -217,6 +227,9 @@ export function Projects({ selected, select }: Props) {
   const selectedState = current && snapshots.get(current.id)
   return (
     <main className={showDetail && current ? 'dashboard show-detail' : 'dashboard'}>
+      <span role="status" className="sr-only">
+        {settingsSaved && '변경사항을 저장했습니다.'}
+      </span>
       <header className="flex items-center gap-4">
         <Brand />
         <TooltipButton
@@ -237,12 +250,15 @@ export function Projects({ selected, select }: Props) {
       {settingsEntry && (
         <ToolSettings
           kind={settingsEntry.kind}
-          settings={launcher.settings}
-          busy={launcher.settingsBusy ?? (launcher.pending ? 'launch' : undefined)}
-          error={launcher.settingsError}
-          rescan={() => void launcher.readSettings(true)}
-          save={(kind, id) => void launcher.save(kind, id)}
-          close={() => {
+          tools={launcher.settings}
+          toolsBusy={launcher.settingsBusy}
+          launchBusy={Boolean(launcher.pending)}
+          toolError={launcher.settingsError}
+          readTools={launcher.readSettings}
+          invalidateTools={launcher.invalidateSettings}
+          publishShortcuts={publishShortcuts}
+          close={(saved) => {
+            setSettingsSaved(saved)
             restore.current = settingsEntry.element
             setSettingsEntry(undefined)
           }}
@@ -411,7 +427,7 @@ export function Projects({ selected, select }: Props) {
               actions={
                 <LaunchActions
                   projectId={current.id}
-                  launcher={launcher}
+                  launcher={settingsEntry ? { ...launcher, launchBlocked: true } : launcher}
                   openSettings={openSettings}
                 />
               }

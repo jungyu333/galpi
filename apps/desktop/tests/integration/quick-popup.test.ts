@@ -259,10 +259,20 @@ test('searches, resumes and dismisses a project using the hidden quick popup', a
       await main.getByRole('heading', { level: 2, name: second }).waitFor()
       expect(await lastOpened()).toBeNull()
 
-      await main.evaluate(async () => {
-        await window.galpi.launcher.saveTool('editor', 'pycharm')
-        await window.galpi.launcher.saveTool('terminal', 'terminal')
-      })
+      expect(
+        await main.evaluate(() => window.galpi.settings?.save({ editor: 'vscode' })),
+      ).toMatchObject({ kind: 'ok' })
+      await openPopup()
+      await actions[0].focus()
+      await popup.getByRole('tooltip', { name: 'VS Code' }).waitFor()
+      expect(
+        await main.evaluate(() =>
+          window.galpi.settings?.save({ editor: 'pycharm', terminal: 'terminal' }),
+        ),
+      ).toMatchObject({ kind: 'ok' })
+      await popup.getByRole('tooltip', { name: 'PyCharm' }).waitFor()
+      await search.press('Escape')
+      await active(false)
       for (const shortcut of ['Enter', 'Shift+Enter']) {
         const before = await lastOpened()
         await openPopup()
