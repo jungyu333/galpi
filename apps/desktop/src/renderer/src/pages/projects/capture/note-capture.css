@@ -7,7 +7,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 12px 16px;
+  padding: 9px 20px;
   background: var(--rail);
 }
 
@@ -21,7 +21,7 @@
 }
 
 .capture-heading h1 {
-  font-size: 18px;
+  font-size: 19px;
   letter-spacing: normal;
 }
 
@@ -30,24 +30,39 @@
   min-height: 0;
   overflow: auto;
   display: grid;
-  align-content: start;
-  gap: 6px;
-  padding: 14px 16px;
+  align-content: safe center;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 4px 16px;
+  padding: 18px 20px;
 }
 
 .capture-fields label {
-  font-size: 13px;
+  grid-column: 1;
+  align-self: center;
+  font-size: var(--font-control);
   font-weight: 600;
 }
 
-.capture-fields label:not(:first-child) {
-  margin-top: 6px;
+.capture-fields > :is(p, .capture-feedback) {
+  grid-column: 1 / -1;
+  overflow-wrap: anywhere;
+  font-size: var(--font-meta);
+}
+
+.capture-fields > .capture-path {
+  grid-column: 2;
+  user-select: text;
+}
+
+.capture-fields label[for='capture-content'],
+.capture-fields input {
+  margin-top: 12px;
 }
 
 .capture-fields input,
 .capture-fields select {
   width: 100%;
-  min-height: 36px;
+  min-height: 40px;
   min-width: 0;
   padding: 4px 10px;
   border: 1px solid var(--outline);
@@ -62,11 +77,13 @@
   color: var(--muted);
 }
 
-.capture-path {
-  font-size: 12px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.capture-fields input {
+  background: var(--rail);
+  font-size: 16px;
+}
+
+.capture-fields select:disabled {
+  color: var(--muted);
 }
 
 .capture-feedback {
@@ -84,13 +101,33 @@
 
 .capture-actions [role='status'] {
   margin-inline-end: auto;
-  font-size: 12px;
+  font-size: var(--font-meta);
 }
 
 .capture-actions kbd {
   border: 1px solid currentColor;
   border-radius: 3px;
   padding-inline: 4px;
-  font-size: 10px;
-  font-weight: 500;
+  font: 500 12px/18px var(--ui-family);
+}
+
+@media (max-height: 300px), (max-width: 440px) {
+  .capture-heading,
+  .capture-actions,
+  .capture-fields {
+    padding: 8px 12px;
+  }
+
+  .capture-fields {
+    column-gap: 10px;
+  }
+
+  .capture-fields label[for='capture-content'],
+  .capture-fields input {
+    margin-top: 4px;
+  }
+
+  .capture-actions button {
+    flex-shrink: 0;
+  }
 }

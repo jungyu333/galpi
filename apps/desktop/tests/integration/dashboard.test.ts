@@ -172,7 +172,55 @@ test('keeps notes with their worktree across a branch change and hidden Electron
       await page.waitForFunction(
         async () => (await window.galpi.launcher.launchSettings(false)).terminal === 'terminal',
       )
-      await settings.getByRole('button', { name: '닫기' }).click()
+      const originalViewport = await page.evaluate(() => ({
+        width: window.innerWidth,
+        height: window.innerHeight,
+      }))
+      await page.setViewportSize({ width: 360, height: 360 })
+      const closeSettings = settings.getByRole('button', { name: '닫기' })
+      await settings.getByRole('region', { name: '실행 도구' }).waitFor()
+      const shortcuts = settings.getByRole('region', { name: '전역 단축키' })
+      const modifier = shortcuts.getByRole('combobox', { name: '빠른 팝업 단축키 보조 키' })
+      const shortcutKey = shortcuts.getByRole('combobox', {
+        name: '빠른 팝업 단축키 문자 또는 숫자',
+      })
+      const shortcutSave = shortcuts.getByRole('button', { name: '빠른 팝업 단축키 저장' })
+      await modifier.waitFor()
+      const body = settings.locator('.settings-body')
+      expect(await body.evaluate((panel) => panel.scrollWidth - panel.clientWidth)).toBe(0)
+      const savedModifier = await modifier.inputValue()
+      const savedKey = await shortcutKey.inputValue()
+      const conflictingModifier = await shortcuts
+        .getByRole('combobox', { name: '갈피 꽂기 단축키 보조 키' })
+        .inputValue()
+      const conflictingKey = await shortcuts
+        .getByRole('combobox', { name: '갈피 꽂기 단축키 문자 또는 숫자' })
+        .inputValue()
+      await modifier.selectOption(conflictingModifier)
+      await shortcutKey.selectOption(conflictingKey)
+      await shortcutKey.focus()
+      await page.keyboard.press('Tab')
+      expect(await shortcutSave.evaluate((button) => button === document.activeElement)).toBe(true)
+      await page.keyboard.press('Enter')
+      const conflict = shortcuts.getByRole('alert').filter({ hasText: /다른 동작에 지정한 단축키/ })
+      await conflict.waitFor()
+      expect(
+        await conflict.evaluate((element) => {
+          const panel = element.closest('.settings-body')!.getBoundingClientRect()
+          const box = element.getBoundingClientRect()
+          return box.top >= panel.top && box.bottom <= panel.bottom
+        }),
+      ).toBe(true)
+      expect(await modifier.inputValue()).toBe(savedModifier)
+      expect(await shortcutKey.inputValue()).toBe(savedKey)
+      const closePosition = await closeSettings.boundingBox()
+      expect(closePosition).not.toBeNull()
+      await body.evaluate((panel) => (panel.scrollTop = panel.scrollHeight))
+      expect(await body.evaluate((panel) => panel.scrollTop)).toBeGreaterThan(0)
+      expect(await closeSettings.boundingBox()).toEqual(closePosition)
+      // Resize dismisses open tooltips. Restore the layout before focus returns to the editor.
+      await page.setViewportSize(originalViewport)
+      await closeSettings.click()
       await expect
         .poll(() => editor.evaluate((button) => button === document.activeElement))
         .toBe(true)

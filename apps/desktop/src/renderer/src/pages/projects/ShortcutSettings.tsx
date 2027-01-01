@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import {
   shortcutModifiers,
   type ShortcutAction,
@@ -37,9 +37,15 @@ export function ShortcutSettings({
   const [error, setError] = useState<string>()
   const [status, setStatus] = useState<string>()
   const [attempt, setAttempt] = useState(0)
+  const title = useId()
   const retry = useRef<HTMLButtonElement>(null)
+  const feedback = useRef<HTMLParagraphElement>(null)
   const modifier = useRef<Partial<Record<ShortcutAction, HTMLSelectElement | null>>>({})
   const restoreFocus = useRef<ShortcutAction | undefined>(undefined)
+
+  useLayoutEffect(() => {
+    if (settings && (status || error)) feedback.current?.scrollIntoView?.({ block: 'nearest' })
+  }, [settings, status, error])
 
   useLayoutEffect(() => {
     if (!restoreFocus.current) return
@@ -101,19 +107,14 @@ export function ShortcutSettings({
   }
 
   return (
-    <section className="shortcut-settings">
-      <h3>전역 단축키</h3>
+    <section className="shortcut-settings" aria-labelledby={title}>
+      <h3 id={title}>전역 단축키</h3>
       {settings ? (
         <>
-          {settings.mode === 'disabled' ? (
+          {settings.mode === 'disabled' && (
             <p>개발·테스트 환경에서는 단축키를 등록하지 않습니다.</p>
-          ) : (
-            <p>
-              빠른 팝업에서 Enter로 에디터, Shift+Enter로 터미널, Alt+Enter로 대시보드를 엽니다.
-              갈피 꽂기에서 Enter로 저장하고 Esc로 취소합니다.
-            </p>
           )}
-          <div className="tool-options">
+          <div className="shortcut-options">
             {(['quickPopup', 'note'] as const).map((action) => {
               const stored = settings[action] ?? ''
               const split = stored.lastIndexOf('+')
@@ -124,14 +125,36 @@ export function ShortcutSettings({
               const value = choice.modifier ? choice.modifier + '+' + choice.key : ''
               const canSave = !saving && value !== stored && (!choice.modifier || !!choice.key)
               const label = actions[action] + ' 단축키'
+              const actionId = `${title}-${action}`
+              const conflict = settings.conflicts.includes(action)
+              let registration: string | undefined
+              if (conflict) registration = '등록할 수 없습니다. 다른 조합을 선택하세요.'
+              else if (settings.mode === 'production' && settings[action])
+                registration = settings.active.includes(action) ? '등록됨' : '미등록'
               function change(next: Choice) {
                 setDraft({ ...draft, [action]: next })
                 setError(undefined)
                 setStatus(undefined)
               }
               return (
-                <div key={action} className="shortcut-row">
-                  <span>{label}</span>
+                <div
+                  key={action}
+                  className="shortcut-row"
+                  role="group"
+                  aria-labelledby={actionId}
+                  aria-describedby={registration ? `${actionId}-status` : undefined}
+                >
+                  <div className="shortcut-label">
+                    <span id={actionId}>{actions[action]}</span>
+                    {registration && (
+                      <span
+                        id={`${actionId}-status`}
+                        className={conflict ? 'shortcut-state error' : 'shortcut-state'}
+                      >
+                        {registration}
+                      </span>
+                    )}
+                  </div>
                   <select
                     ref={(field) => {
                       modifier.current[action] = field
@@ -179,25 +202,21 @@ export function ShortcutSettings({
                   >
                     저장
                   </Button>
-                  {settings.conflicts.includes(action) ? (
-                    <span className="error">등록할 수 없습니다. 다른 조합을 선택하세요.</span>
-                  ) : (
-                    settings.mode === 'production' &&
-                    settings[action] && (
-                      <span>{settings.active.includes(action) ? '등록됨' : '미등록'}</span>
-                    )
-                  )}
                 </div>
               )
             })}
           </div>
-          {(saving || status) && <p role="status">{saving ? '단축키 저장 중' : status}</p>}
+          {(saving || status) && (
+            <p ref={feedback} role="status">
+              {saving ? '단축키 저장 중' : status}
+            </p>
+          )}
         </>
       ) : (
         !error && <p role="status">단축키 확인 중</p>
       )}
       {error && (
-        <p role="alert" className="error">
+        <p ref={feedback} role="alert" className="error">
           {error}
         </p>
       )}

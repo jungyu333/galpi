@@ -159,9 +159,10 @@ export function NoteCapture() {
         <h1 id="capture-title">갈피 꽂기</h1>
       </div>
       <div className="capture-fields">
-        <label htmlFor="capture-target">저장 대상 프로젝트</label>
+        <label htmlFor="capture-target">프로젝트</label>
         <select
           id="capture-target"
+          aria-label="저장 대상 프로젝트"
           ref={picker}
           value={selected?.id ?? ''}
           disabled={Boolean(busy || needsFreshDefault || !projects.length)}
@@ -183,7 +184,7 @@ export function NoteCapture() {
           ))}
         </select>
         {selected && (
-          <p id="capture-path" className="capture-path mono" title={selected.path}>
+          <p id="capture-path" className="capture-path mono">
             {selected.path}
           </p>
         )}

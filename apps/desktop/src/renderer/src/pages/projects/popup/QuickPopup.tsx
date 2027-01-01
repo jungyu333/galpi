@@ -13,6 +13,7 @@ import type { StatusSnapshot } from '../../../../../shared/status'
 import type { Note } from '../../../../../shared/notes'
 import { api } from '../../../shared/api/api'
 import { Button } from '../../../shared/ui/Button'
+import { TooltipButton } from '../../../shared/ui/TooltipButton'
 import { branch, dateLabel, stateLabel } from '../GitSummary'
 import { launchMessages } from '../LaunchActions'
 import { filterProjects, parentPath } from '../model'
@@ -42,7 +43,7 @@ function Preview({
   const commit = status?.lastCommit
   const state = statusFailed ? 'Git 상태를 확인하지 못했습니다' : stateLabel(snapshot)
   return (
-    <section aria-label="선택한 프로젝트" className="quick-preview">
+    <section aria-label="선택한 프로젝트" className="quick-preview" tabIndex={0}>
       <h2 className="quick-ellipsis" title={project.name}>
         {project.name}
       </h2>
@@ -55,6 +56,9 @@ function Preview({
             {branch(status)}
           </span>
           <span className={status.changes.total ? 'changed' : ''}>변경 {status.changes.total}</span>
+          <span className={status.ahead ? 'ahead' : undefined}>
+            {status.ahead === null ? '미전송 비교 불가' : `미전송 ${status.ahead}`}
+          </span>
           {status.operation && <span className="changed">{status.operation} 진행 중</span>}
         </div>
       )}
@@ -68,6 +72,13 @@ function Preview({
           )}
           {snapshot?.updatedAt != null && <time>확인 {dateLabel(snapshot.updatedAt)}</time>}
         </div>
+      )}
+      {note && (
+        <section aria-labelledby="quick-note-title" className="quick-note">
+          <h3 id="quick-note-title">이어서 할 일</h3>
+          {note.isPinned && <span>고정</span>}
+          <p>{note.content}</p>
+        </section>
       )}
       {status && (
         <div className="quick-commit">
@@ -86,13 +97,6 @@ function Preview({
             <p>아직 커밋이 없습니다.</p>
           )}
         </div>
-      )}
-      {note && (
-        <section aria-labelledby="quick-note-title" className="quick-note">
-          <h3 id="quick-note-title">이어서 할 일</h3>
-          {note.isPinned && <span>고정</span>}
-          <p>{note.content}</p>
-        </section>
       )}
       {notesFailed && <p className="error">갈피를 불러오지 못했습니다.</p>}
     </section>
@@ -115,6 +119,14 @@ export function QuickPopup() {
     () => filterProjects(list.data ?? [], emptySnapshots, search),
     [list.data, search],
   )
+  const nameCounts = useMemo(() => {
+    const counts = new Map<string, number>()
+    for (const { name } of results) {
+      const key = name.normalize('NFC')
+      counts.set(key, (counts.get(key) ?? 0) + 1)
+    }
+    return counts
+  }, [results])
   const selected = results.find(({ id }) => id === cursor) ?? results[0]
   const selectedId = selected?.id
   const { status, notes, settings } = usePopupPreview(selectedId, active)
@@ -247,7 +259,7 @@ export function QuickPopup() {
   return (
     <main className="quick-popup" onKeyDown={key} aria-label="빠른 팝업">
       <div className="quick-search">
-        <div className="quick-input">
+        <div className="search quick-input">
           <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
             <circle cx="8.5" cy="8.5" r="5.5" />
             <path d="m13 13 4 4" />
@@ -278,35 +290,47 @@ export function QuickPopup() {
             </button>
           )}
         </div>
-        <Button variant="secondary" aria-keyshortcuts="Escape" onClick={() => void dismiss()}>
-          닫기 <kbd aria-hidden="true">Esc</kbd>
-        </Button>
+        <TooltipButton
+          variant={null}
+          tooltip="빠른 팝업 닫기"
+          aria-label="닫기"
+          aria-keyshortcuts="Escape"
+          onClick={() => void dismiss()}
+        >
+          <kbd aria-hidden="true">Esc</kbd>
+        </TooltipButton>
       </div>
       <div className="quick-content">
         <div className="quick-results">
-          <div className="quick-results-label" aria-hidden="true">
-            프로젝트 <span>{results.length}</span>
-          </div>
           <div id="quick-results" role="listbox" aria-label="검색 결과" hidden={!results.length}>
-            {results.map((project) => (
-              <div
-                key={project.id}
-                id={optionId(project.id)}
-                role="option"
-                aria-selected={project.id === selectedId}
-                onClick={() => {
-                  setCursor(project.id)
-                  input.current?.focus({ preventScroll: true })
-                }}
-              >
-                <strong className="quick-ellipsis" title={project.name}>
-                  {project.name}
-                </strong>
-                <span className="quick-ellipsis mono" title={project.path}>
-                  {parentPath(project.path)}
-                </span>
-              </div>
-            ))}
+            {results.map((project) => {
+              const parent =
+                (nameCounts.get(project.name.normalize('NFC')) ?? 0) > 1
+                  ? parentPath(project.path)
+                  : undefined
+              return (
+                <div
+                  key={project.id}
+                  id={optionId(project.id)}
+                  role="option"
+                  aria-label={parent ? project.name + ' ' + parent : project.name}
+                  aria-selected={project.id === selectedId}
+                  onClick={() => {
+                    setCursor(project.id)
+                    input.current?.focus({ preventScroll: true })
+                  }}
+                >
+                  <strong className="quick-ellipsis" title={project.name}>
+                    {project.name}
+                  </strong>
+                  {parent && (
+                    <span className="quick-ellipsis mono" title={project.path}>
+                      {parent}
+                    </span>
+                  )}
+                </div>
+              )
+            })}
           </div>
           {list.isPending && <p role="status">프로젝트를 불러오는 중입니다.</p>}
           {list.isError && (
@@ -363,30 +387,28 @@ export function QuickPopup() {
             {(['editor', 'terminal'] as const).map((kind) => {
               const configured = settings.data?.[kind]
               return (
-                <Button
+                <TooltipButton
                   key={kind}
+                  tooltip={configured ? toolLabels[configured] : undefined}
                   variant={kind === 'editor' ? 'primary' : 'secondary'}
                   aria-disabled={Boolean(pending)}
                   aria-label={kindLabels[kind] + ' 열기'}
-                  aria-description={configured ? toolLabels[configured] : undefined}
                   aria-keyshortcuts={kind === 'editor' ? 'Enter' : 'Shift+Enter'}
                   onClick={() => void execute(kind)}
                 >
-                  <span>
-                    {kindLabels[kind]} 열기
-                    {configured && <small aria-hidden="true">{toolLabels[configured]}</small>}
-                  </span>
+                  {kindLabels[kind]}
                   <kbd aria-hidden="true">{kind === 'editor' ? 'Enter' : 'Shift+Enter'}</kbd>
-                </Button>
+                </TooltipButton>
               )
             })}
             <Button
               variant="secondary"
               aria-disabled={Boolean(pending)}
+              aria-label="대시보드 열기"
               aria-keyshortcuts="Alt+Enter"
               onClick={() => void execute('dashboard')}
             >
-              대시보드 열기 <kbd aria-hidden="true">Alt+Enter</kbd>
+              대시보드 <kbd aria-hidden="true">Alt+Enter</kbd>
             </Button>
           </div>
         )}
