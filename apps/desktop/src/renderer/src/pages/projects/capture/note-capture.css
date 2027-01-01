@@ -1,74 +1,53 @@
-.capture-note {
-  grid-template-rows: auto minmax(0, 1fr) auto;
-}
-
-.capture-heading,
-.capture-actions {
+.capture-heading {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 9px 20px;
+  min-height: 56px;
+  padding: 0 16px 0 20px;
   background: var(--rail);
-}
-
-.capture-heading {
-  grid-row: 1;
   border-bottom: 1px solid var(--divider);
 }
 
-.capture-heading svg {
+.capture-heading > svg {
   color: var(--action);
 }
 
 .capture-heading h1 {
-  font-size: 19px;
+  font-size: 18px;
   letter-spacing: normal;
 }
 
+.capture-heading button {
+  margin-inline-start: auto;
+  color: var(--muted);
+}
+
 .capture-fields {
-  grid-row: 2;
   min-height: 0;
   overflow: auto;
   display: grid;
   align-content: safe center;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 4px 16px;
-  padding: 18px 20px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 5px;
+  padding: 10px 20px;
 }
 
 .capture-fields label {
-  grid-column: 1;
-  align-self: center;
   font-size: var(--font-control);
-  font-weight: 600;
+  font-weight: 550;
+}
+
+.capture-fields label[for='capture-content'] {
+  margin-top: 7px;
 }
 
 .capture-fields > :is(p, .capture-feedback) {
-  grid-column: 1 / -1;
   overflow-wrap: anywhere;
   font-size: var(--font-meta);
 }
 
-.capture-fields > .capture-path {
-  grid-column: 2;
+.capture-path {
   user-select: text;
-}
-
-.capture-fields label[for='capture-content'],
-.capture-fields input {
-  margin-top: 12px;
-}
-
-.capture-fields input,
-.capture-fields select {
-  width: 100%;
-  min-height: 40px;
-  min-width: 0;
-  padding: 4px 10px;
-  border: 1px solid var(--outline);
-  border-radius: 6px;
-  background: var(--surface);
-  color: var(--text);
 }
 
 .capture-fields input::placeholder,
@@ -78,12 +57,8 @@
 }
 
 .capture-fields input {
-  background: var(--rail);
+  height: 44px;
   font-size: 16px;
-}
-
-.capture-fields select:disabled {
-  color: var(--muted);
 }
 
 .capture-feedback {
@@ -93,10 +68,16 @@
   align-items: center;
 }
 
-.capture-actions {
-  grid-row: 3;
-  justify-content: flex-end;
-  border-top: 1px solid var(--divider);
+.capture-note .capture-actions {
+  padding-inline: 20px;
+}
+
+.capture-actions button {
+  flex-shrink: 0;
+}
+
+.capture-actions .primary {
+  min-width: 94px;
 }
 
 .capture-actions [role='status'] {
@@ -104,30 +85,32 @@
   font-size: var(--font-meta);
 }
 
-.capture-actions kbd {
-  border: 1px solid currentColor;
-  border-radius: 3px;
-  padding-inline: 4px;
-  font: 500 12px/18px var(--ui-family);
+.capture-actions button:not(.primary) {
+  padding-inline: 12px;
 }
 
-@media (max-height: 300px), (max-width: 440px) {
-  .capture-heading,
-  .capture-actions,
-  .capture-fields {
-    padding: 8px 12px;
+.capture-heading button:hover,
+.capture-actions button:not(.primary):hover {
+  background: var(--surface);
+}
+
+@media (max-height: 329px), (max-width: 440px) {
+  .capture-heading {
+    min-height: 40px;
+    padding-inline: 12px;
+  }
+
+  .capture-note .capture-actions {
+    min-height: 49px;
+    padding: 4px 12px;
   }
 
   .capture-fields {
-    column-gap: 10px;
+    gap: 3px;
+    padding: 4px 12px;
   }
 
-  .capture-fields label[for='capture-content'],
-  .capture-fields input {
-    margin-top: 4px;
-  }
-
-  .capture-actions button {
-    flex-shrink: 0;
+  .capture-fields label[for='capture-content'] {
+    margin-top: 2px;
   }
 }

@@ -1,0 +1,82 @@
+.utility-field {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  width: 100%;
+  height: 40px;
+  padding-inline: 12px;
+  gap: 8px;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--outline);
+  border-radius: 7px;
+  font: 460 var(--font-body)/1.4 var(--ui-family);
+}
+
+.utility-field svg {
+  width: 16px;
+  height: 16px;
+}
+
+.utility-field:focus-within {
+  border-color: transparent;
+  outline: 2px solid var(--action);
+  outline-offset: 1px;
+}
+
+.utility-select {
+  position: relative;
+  min-width: 0;
+}
+
+.utility-select select {
+  appearance: none;
+  padding-inline-end: 40px;
+  text-overflow: ellipsis;
+  background: var(--rail);
+}
+
+.utility-select select:disabled {
+  color: var(--muted);
+}
+
+.utility-select > svg {
+  position: absolute;
+  inset-inline-end: 12px;
+  top: calc(50% - 8px);
+  width: 16px;
+  height: 16px;
+  color: var(--muted);
+  pointer-events: none;
+}
+
+@media (forced-colors: active) {
+  .utility-select select {
+    appearance: auto;
+    padding-inline-end: 12px;
+  }
+  .utility-select > svg {
+    display: none;
+  }
+}
+
+.utility-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-height: 62px;
+  gap: 8px;
+  padding: 9px 12px;
+  background: var(--rail);
+  border-top: 1px solid var(--divider);
+}
+
+.utility-actions button {
+  min-height: 40px;
+  border-radius: 7px;
+}
+
+.utility-actions kbd {
+  font: 500 12px/18px var(--ui-family);
+  white-space: nowrap;
+}

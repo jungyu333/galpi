@@ -113,6 +113,14 @@ test('searches, resumes and dismisses a project using the hidden quick popup', a
 
       const open = main.getByRole('button', { name: '빠른 팝업' })
       const search = popup.getByRole('combobox', { name: '프로젝트 검색' })
+      const searchField = popup.locator('.utility-field').filter({ has: search })
+      const close = searchField.getByRole('button', { name: '닫기', exact: true })
+      const clear = searchField.getByRole('button', { name: '검색 초기화', exact: true })
+      const actions = [
+        popup.getByRole('button', { name: '에디터 열기', exact: true }),
+        popup.getByRole('button', { name: '터미널 열기', exact: true }),
+        popup.getByRole('button', { name: '대시보드 열기', exact: true }),
+      ]
       const rows = popup.getByRole('option')
       const selected = popup.getByRole('option', { selected: true })
       const preview = popup.getByRole('region', { name: '선택한 프로젝트' })
@@ -179,6 +187,7 @@ test('searches, resumes and dismisses a project using the hidden quick popup', a
       await preview.getByText('미전송 비교 불가', { exact: true }).waitFor()
       await note.getByText(notesText.pinned, { exact: true }).waitFor()
       expect(await note.getByText(notesText.recent, { exact: true }).count()).toBe(0)
+      expect(await close.getAttribute('aria-keyshortcuts')).toBe('Escape')
       const originalViewport = await popup.evaluate(() => ({
         width: window.innerWidth,
         height: window.innerHeight,
@@ -189,13 +198,8 @@ test('searches, resumes and dismisses a project using the hidden quick popup', a
           viewport.width,
         )
         expect(await preview.evaluate((pane) => pane.scrollWidth - pane.clientWidth)).toBe(0)
-        const controls = [
-          search,
-          selected,
-          popup.getByRole('button', { name: '에디터 열기', exact: true }),
-          popup.getByRole('button', { name: '터미널 열기', exact: true }),
-          popup.getByRole('button', { name: /대시보드/ }),
-        ]
+        expect(await searchField.evaluate((field) => field.getBoundingClientRect().height)).toBe(40)
+        const controls = [search, selected, close, clear, ...actions]
         for (const control of controls) {
           expect(
             await control.evaluate((element) => {
@@ -206,6 +210,7 @@ test('searches, resumes and dismisses a project using the hidden quick popup', a
             }),
           ).toBe(true)
         }
+        for (const action of actions) expect(await action.locator('svg').isVisible()).toBe(true)
         expect(await search.evaluate((input) => input === document.activeElement)).toBe(true)
       }
       await popup.setViewportSize(originalViewport)
@@ -242,6 +247,11 @@ test('searches, resumes and dismisses a project using the hidden quick popup', a
       await openPopup()
       await expect.poll(() => search.inputValue()).toBe('')
       expect(await popup.getByRole('alert').count()).toBe(0)
+      await search.fill('서점')
+      await close.click()
+      await active(false)
+      await openPopup()
+      await expect.poll(() => search.inputValue()).toBe('')
 
       await search.fill('주문')
       await search.press('Alt+Enter')

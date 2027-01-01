@@ -217,6 +217,28 @@ test('captures a note in the intended project and preserves it across a hidden r
         await expect
           .poll(() => input.evaluate((element) => element === document.activeElement))
           .toBe(true)
+        expect(await target.evaluate((element) => element instanceof HTMLSelectElement)).toBe(true)
+        for (const [control, height] of [
+          [target, 40],
+          [input, 44],
+        ] as const) {
+          const geometry = await control.evaluate((element) => {
+            if (!(element instanceof HTMLSelectElement || element instanceof HTMLInputElement))
+              throw new Error('Expected a native form control')
+            const label = element.labels?.[0]
+            if (!label) throw new Error('Expected an associated label')
+            const fieldBox = element.getBoundingClientRect()
+            const labelBox = label.getBoundingClientRect()
+            return {
+              height: fieldBox.height,
+              verticalGap: fieldBox.top - labelBox.bottom,
+              leftOffset: fieldBox.left - labelBox.left,
+            }
+          })
+          expect(geometry.height).toBe(height)
+          expect(geometry.verticalGap).toBeGreaterThanOrEqual(0)
+          expect(geometry.leftOffset).toBeCloseTo(0, 0)
+        }
         for (const control of [target, path, input, save, cancel]) {
           expect(
             await control.evaluate((element) => {

@@ -168,6 +168,17 @@ test('blocks duplicate saves, ignores composition, preserves errors and resets a
   expect(text.value).toBe('')
 })
 
+test('discards the current draft when the header close button is pressed', async () => {
+  const { cancel, active, save } = mount([first])
+  await waitFor(() => expect(target().value).toBe(first.id))
+  fireEvent.change(content(), { target: { value: '저장하지 않을 갈피' } })
+  fireEvent.click(screen.getByRole('button', { name: '닫기' }))
+  await waitFor(() => expect(cancel).toHaveBeenCalledOnce())
+  active(true)
+  expect(content().value).toBe('')
+  expect(save).not.toHaveBeenCalled()
+})
+
 test('cancels from the body after clicking blank space and preserves composition', async () => {
   const { cancel, active } = mount([first])
   await waitFor(() => expect(target().value).toBe(first.id))
