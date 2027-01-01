@@ -15,6 +15,7 @@ import { createGitExecutor } from './infrastructure/git'
 import { createProjectService } from './modules/projects/service'
 import { createProjectRepository } from './modules/projects/repository'
 import { installStatus } from './electron/status'
+import { installCapture } from './electron/capture'
 import { installPopup } from './electron/popup'
 import { channels, noteChannels, statusChannels } from '../shared/channels'
 import { createStatusService } from './modules/status/service'
@@ -54,20 +55,28 @@ function isAllowedRequest(requestUrl: string): boolean {
   }
 }
 
-function createAppWindow(title: string, popup = false): BrowserWindow {
+function createAppWindow(
+  title: string,
+  role: 'main' | 'popup' | 'capture' = 'main',
+): BrowserWindow {
+  const compact = role !== 'main'
+  const size = {
+    main: { width: 960, height: 640 },
+    popup: { width: 680, height: 480 },
+    capture: { width: 560, height: 340 },
+  }
   const window = new BrowserWindow({
-    show: !popup && showWindow,
-    width: popup ? 680 : 960,
-    height: popup ? 480 : 640,
-    frame: !popup,
-    resizable: !popup,
-    skipTaskbar: popup,
-    alwaysOnTop: popup,
+    show: !compact && showWindow,
+    ...size[role],
+    frame: !compact,
+    resizable: !compact,
+    skipTaskbar: compact,
+    alwaysOnTop: compact,
     backgroundColor: '#f8f5ed',
     title,
     icon: isDevelopment ? devIcon : undefined,
     webPreferences: {
-      additionalArguments: popup ? ['--galpi-popup'] : [],
+      additionalArguments: compact ? ['--galpi-' + role] : [],
       preload: join(__dirname, '../preload/index.js'),
       contextIsolation: true,
       nodeIntegration: false,
@@ -156,6 +165,7 @@ async function start(): Promise<void> {
   const storage = openDatabase(environment.directory)
   const git = createGitExecutor()
   let drainLauncher: () => Promise<void> = () => Promise.resolve()
+  let drainCapture: () => Promise<void> = () => Promise.resolve()
   let drainShortcuts: () => Promise<void> = () => Promise.resolve()
   let shuttingDown = false
   let closed = false
@@ -167,10 +177,11 @@ async function start(): Promise<void> {
     windows.dispose()
     git.close()
     const shortcutsClosed = drainShortcuts()
+    const captureClosed = drainCapture()
     void storage
       .then(
         async (database) => {
-          await Promise.all([drainLauncher(), shortcutsClosed])
+          await Promise.all([drainLauncher(), shortcutsClosed, captureClosed])
           await database.close()
         },
         () => undefined,
@@ -209,6 +220,10 @@ async function start(): Promise<void> {
   if (shuttingDown) return
   const window = createAppWindow(environment.name)
   const previews = new Set<BrowserWindow>()
+  const projectListeners = new Set<BrowserWindow>()
+  function projectChanged(id: string) {
+    for (const target of projectListeners) notify(target, channels.changed, id)
+  }
   let openPending = false
   let openPopup = () => {
     openPending = true
@@ -219,17 +234,6 @@ async function start(): Promise<void> {
     if (!contents.isDestroyed() && contents.getURL() === rendererUrl) contents.send(channel, id)
   }
   windows.attach(window, environment.name, blackTrayIcon, whiteTrayIcon)
-  const platform = process.platform
-  if (platform === 'darwin' || platform === 'win32') {
-    const shortcuts = createShortcutService(createShortcutRepository(database.client, platform), {
-      mode: mode === 'production' ? 'production' : 'disabled',
-      platform,
-      registry: shortcutRegistry,
-      callbacks: { quickPopup: () => openPopup() },
-    })
-    drainShortcuts = shortcuts.close
-    app.once('before-quit', installShortcuts(window, rendererUrl, platform, shortcuts))
-  }
   // Test builds must never start a real editor or terminal.
   const launcher = createLauncher(
     createLaunchRepository(database.client),
@@ -253,7 +257,7 @@ async function start(): Promise<void> {
   app.once(
     'before-quit',
     installLauncher(window, rendererUrl, launcher, {
-      changed: (id) => previews.forEach((preview) => notify(preview, channels.changed, id)),
+      changed: projectChanged,
     }),
   )
   const statuses = createStatusService(
@@ -282,10 +286,50 @@ async function start(): Promise<void> {
     if (!available && !shuttingDown) console.warn('Local Git is unavailable.')
   })
   const projects = createProjectService(repository, git.inspect, statuses.register)
+  const capture = installCapture({
+    main: window,
+    url: rendererUrl,
+    visible: showWindow,
+    create() {
+      const input = createAppWindow(environment.name, 'capture')
+      const detachProjects = installProjects(input, rendererUrl, projects, { readOnly: true })
+      app.once('before-quit', detachProjects)
+      input.once('closed', () => app.off('before-quit', detachProjects))
+      projectListeners.add(input)
+      input.once('closed', () => projectListeners.delete(input))
+      return input
+    },
+    execute: notes.execute,
+    changed(id) {
+      notify(window, noteChannels.changed, id)
+      previews.forEach((preview) => notify(preview, noteChannels.changed, id))
+    },
+    restore(fromMain) {
+      if (fromMain) windows.activate()
+      else if (process.platform === 'darwin' && !window.isVisible()) app.hide()
+    },
+  })
+  drainCapture = capture.close
+  const platform = process.platform
+  if (platform === 'darwin' || platform === 'win32') {
+    const shortcuts = createShortcutService(createShortcutRepository(database.client, platform), {
+      mode: mode === 'production' ? 'production' : 'disabled',
+      platform,
+      registry: shortcutRegistry,
+      callbacks: {
+        quickPopup: () => openPopup(),
+        note: () => {
+          void capture.open().catch(() => console.warn('Could not open note capture.'))
+        },
+      },
+    })
+    drainShortcuts = shortcuts.close
+    app.once('before-quit', installShortcuts(window, rendererUrl, platform, shortcuts))
+  }
   app.once(
     'before-quit',
     installProjects(window, rendererUrl, projects, {
-      changed: (id) => previews.forEach((preview) => notify(preview, channels.changed, id)),
+      changed: projectChanged,
     }),
   )
   if (isDevelopment) {
@@ -294,8 +338,9 @@ async function start(): Promise<void> {
     await window.loadFile(rendererIndex)
   }
   if (shuttingDown) return
-  const popup = createAppWindow(environment.name, true)
+  const popup = createAppWindow(environment.name, 'popup')
   previews.add(popup)
+  projectListeners.add(popup)
   const controller = installPopup(
     window,
     popup,
@@ -317,7 +362,7 @@ async function start(): Promise<void> {
       popup: true,
       changed: (id) => {
         notify(window, channels.changed, id)
-        notify(popup, channels.changed, id)
+        projectChanged(id)
       },
     }),
     installStatus(popup, rendererUrl, {

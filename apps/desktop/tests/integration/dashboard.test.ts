@@ -83,7 +83,7 @@ test('keeps notes with their worktree across a branch change and hidden Electron
       }
       const input = page.getByRole('textbox', { name: '갈피 내용' })
       const add = async (text: string) => {
-        await page.getByRole('button', { name: '갈피 꽂기' }).click()
+        await page.getByRole('button', { name: '갈피 꽂기', exact: true }).click()
         await input.fill(text)
         await input.press('Enter')
         await page.getByText(text, { exact: true }).waitFor()

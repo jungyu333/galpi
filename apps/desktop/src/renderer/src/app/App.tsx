@@ -8,6 +8,7 @@ import {
 } from '@tanstack/react-router'
 import { Projects } from '../pages/projects/Projects'
 import { QuickPopup } from '../pages/projects/popup/QuickPopup'
+import { NoteCapture } from '../pages/projects/capture/NoteCapture'
 import { api } from '../shared/api/api'
 
 const root = createRootRoute({
@@ -44,7 +45,13 @@ export function App() {
   )
   return (
     <QueryClientProvider client={client}>
-      {api.popup?.isPopup ? <QuickPopup /> : <WorkspaceRouter />}
+      {api.capture?.isCapture ? (
+        <NoteCapture />
+      ) : api.popup?.isPopup ? (
+        <QuickPopup />
+      ) : (
+        <WorkspaceRouter />
+      )}
     </QueryClientProvider>
   )
 }

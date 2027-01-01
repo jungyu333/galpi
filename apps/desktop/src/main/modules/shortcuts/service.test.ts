@@ -41,6 +41,27 @@ function setup(
   return { service, repository, registry, registered, keys }
 }
 
+test.each(['win32', 'darwin'] as const)(
+  'routes the two default shortcuts independently on %s',
+  async (platform) => {
+    const prefix = platform === 'darwin' ? 'Command+Shift+' : 'Control+Shift+'
+    const keys = { quickPopup: prefix + 'K', note: prefix + 'J' }
+    const callbacks = { quickPopup: vi.fn(), note: vi.fn() }
+    const { service, registered } = setup({ platform, keys, callbacks })
+    expect(await service.read()).toMatchObject({ settings: { active: ['quickPopup', 'note'] } })
+    const capture = registered.get(keys.note)!
+    capture()
+    expect(callbacks.note).toHaveBeenCalledOnce()
+    expect(callbacks.quickPopup).not.toHaveBeenCalled()
+    await service.save('note', null)
+    capture()
+    registered.get(keys.quickPopup)!()
+    expect(callbacks.note).toHaveBeenCalledOnce()
+    expect(callbacks.quickPopup).toHaveBeenCalledOnce()
+    await service.close()
+  },
+)
+
 test('saves disabled settings without probing or registering OS shortcuts', async () => {
   const { service, registry, keys } = setup({
     mode: 'disabled',
