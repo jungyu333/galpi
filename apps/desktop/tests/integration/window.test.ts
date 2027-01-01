@@ -26,6 +26,12 @@ test('keeps the hidden main window on close and activation until explicit quit',
     await expect.poll(() => desktop?.windows().length, { timeout: 10000 }).toBe(2)
     const main = await desktop.browserWindow(page)
     const mainId = await main.evaluate((window) => window.id)
+    const initialSize = await desktop.evaluate(({ BrowserWindow, screen }, id) => {
+      const window = BrowserWindow.fromId(id)
+      const { width, height } = screen.getPrimaryDisplay().workAreaSize
+      return { actual: window?.getSize(), expected: [Math.min(1100, width), Math.min(780, height)] }
+    }, mainId)
+    expect(initialSize.actual).toEqual(initialSize.expected)
     const initial = await desktop.evaluate(({ BrowserWindow }) =>
       BrowserWindow.getAllWindows()
         .map((window) => ({ id: window.id, visible: window.isVisible() }))

@@ -170,7 +170,7 @@ test('registers, searches and refreshes worktrees through the hidden desktop UI'
       await heading(second).waitFor()
       for (const colorScheme of ['dark', 'light'] as const) {
         await page.emulateMedia({ colorScheme })
-        for (const width of [960, 770, 620, 554]) {
+        for (const width of [960, 770, 620, 554, 360]) {
           await page.setViewportSize({ width, height: 640 })
           await expect
             .poll(() =>

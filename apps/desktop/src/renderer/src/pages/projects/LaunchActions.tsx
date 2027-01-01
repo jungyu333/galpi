@@ -38,7 +38,7 @@ export function LaunchActions({
   return (
     <div className="launch-actions">
       <div className="flex gap-2 flex-wrap">
-        {(['editor', 'terminal'] as const).map((kind) => {
+        {(['terminal', 'editor'] as const).map((kind) => {
           const tool = settings?.[kind]
           const configuredLabel = tool ? toolLabels[tool] : undefined
           const warning = settingsError

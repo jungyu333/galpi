@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, type KeyboardEvent } from 'react'
 import { Button } from '../../shared/ui/Button'
+import { TooltipButton } from '../../shared/ui/TooltipButton'
 import type { useNotes, Draft } from './useNotes'
 
 type Props = { projectId: string; state: ReturnType<typeof useNotes> }
@@ -78,9 +79,7 @@ export function Notes({ projectId, state }: Props) {
             <path d="M3 2H13V14L8 11L3 14Z" />
           </svg>
           <h3 id="notes-title">갈피</h3>
-          {remaining !== undefined && (
-            <span className="note-count muted">{remaining}개 미완료</span>
-          )}
+          {remaining !== undefined && <span className="note-count muted">미완료 {remaining}</span>}
         </div>
         <button
           ref={add}
@@ -182,13 +181,12 @@ export function Notes({ projectId, state }: Props) {
               <span className="note-text" id={'note-' + note.id}>
                 {note.content}
               </span>
-              {note.isPinned && <span className="pinned-label">고정됨</span>}
-              <button
-                type="button"
+              <TooltipButton
+                variant={null}
                 id={'edit-note-' + note.id}
                 aria-label="수정"
                 aria-describedby={'note-' + note.id}
-                title="수정"
+                tooltip="수정"
                 aria-disabled={busy || !!draft}
                 onClick={(event) =>
                   start(event.currentTarget, { id: note.id, content: note.content })
@@ -197,13 +195,13 @@ export function Notes({ projectId, state }: Props) {
                 <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
                   <path d="M2 14L3 10L11 2L14 5L6 13Z M9 4L12 7" />
                 </svg>
-              </button>
+              </TooltipButton>
               {!note.isCompleted && (
-                <button
-                  type="button"
+                <TooltipButton
+                  variant={null}
                   aria-label={note.isPinned ? '고정 해제' : '고정'}
                   aria-describedby={'note-' + note.id}
-                  title={note.isPinned ? '고정 해제' : '고정'}
+                  tooltip={note.isPinned ? '고정 해제' : '고정'}
                   aria-disabled={busy || !!draft}
                   onClick={() => {
                     if (!busy && !draft)
@@ -213,7 +211,7 @@ export function Notes({ projectId, state }: Props) {
                   <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
                     <path d="M9 2L14 7L12 7L9 10L9 13L3 7L6 7L9 4Z M6 10L2 14" />
                   </svg>
-                </button>
+                </TooltipButton>
               )}
             </li>
           ))}
