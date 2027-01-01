@@ -7,4 +7,5 @@ export interface PopupApi {
   dashboard(projectId: string, settingsKind?: ToolKind): Promise<void>
   onDashboard(callback: (projectId: string, settingsKind?: ToolKind) => void): () => void
   onActive(callback: (active: boolean) => void): () => void
+  onToolsChanged(callback: () => void): () => void
 }

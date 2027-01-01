@@ -540,8 +540,9 @@ dialog code {
   margin-top: 8px;
 }
 .tool-settings {
-  width: min(520px, 94vw);
-  max-height: min(580px, 94dvh);
+  width: min(548px, 94vw);
+  max-height: 94dvh;
+  background: var(--canvas);
   padding: 0;
   overflow: hidden;
 }
@@ -549,103 +550,184 @@ dialog code {
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
 }
+.settings-form {
+  display: grid;
+  min-height: 0;
+  grid-template-rows: minmax(0, 1fr) auto;
+}
 .settings-heading,
-.settings-section-heading {
+.settings-section-heading,
+.settings-footer {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 8px 12px;
+  gap: 8px;
+}
+.settings-heading,
+.settings-footer {
+  background: var(--rail);
+  padding: 10px 20px;
 }
 .settings-heading {
-  padding: 10px 16px;
-  background: var(--rail);
+  min-height: 56px;
   border-bottom: 1px solid var(--divider);
 }
 .settings-heading h2 {
   font-size: 18px;
 }
+.settings-close,
+.settings-rescan,
+.settings-footer .secondary {
+  background: transparent;
+  border: none;
+  padding: 0 8px;
+}
+.settings-close,
+.settings-rescan {
+  color: var(--muted);
+}
+.settings-rescan {
+  font-size: var(--font-meta);
+}
+.settings-footer {
+  justify-content: flex-end;
+  border-top: 1px solid var(--divider);
+}
+.settings-footer button {
+  min-height: 40px;
+  padding-inline: 12px;
+}
+.settings-footer .primary:is(:disabled, [aria-disabled='true']) {
+  background: color-mix(in srgb, var(--text) 8%, var(--rail));
+  color: var(--muted);
+  cursor: default;
+}
 .settings-body {
   min-height: 0;
   overflow: auto;
-  padding: 12px 16px 16px;
-  scrollbar-gutter: stable;
+  padding: 14px 20px 24px;
+  scroll-padding-block: 10px;
 }
 .settings-body section {
   min-width: 0;
 }
 .settings-body h3 {
-  font-size: 14px;
+  font-size: var(--font-body);
+  font-weight: 650;
 }
 .settings-body p {
   margin: 8px 0 0;
   font-size: var(--font-meta);
 }
-.settings-body p.error {
+.settings-body .error {
+  font-size: var(--font-meta);
+  word-break: keep-all;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
   color: var(--danger);
 }
 .tool-options,
 .shortcut-options {
   display: grid;
   gap: 12px;
-  margin-top: 8px;
+  margin-top: 10px;
 }
 .tool-options {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 .tool-options label {
   display: grid;
+  align-content: start;
   min-width: 0;
-  gap: 4px;
+  gap: 6px;
 }
-.tool-options label > span,
-.shortcut-label > span:first-child {
+.tool-options label > span:first-child,
+.shortcut-label {
+  font-size: var(--font-control);
   font-weight: 600;
 }
-.settings-body select {
+.settings-select {
+  position: relative;
+  display: block;
   min-width: 0;
-  min-height: 36px;
-  max-width: 100%;
-  padding: 4px 8px;
-  border: 1px solid var(--outline);
-  border-radius: 6px;
-  background: var(--canvas);
 }
-.settings-body select:disabled {
+.settings-select svg {
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  translate: 0 -50%;
+  width: 16px;
+  height: 16px;
   color: var(--muted);
+  pointer-events: none;
+}
+.settings-select select {
+  appearance: none;
+  width: 100%;
+  min-height: 40px;
+  padding: 6px 34px 6px 12px;
+  text-overflow: ellipsis;
+  border: 1px solid var(--outline);
+  border-radius: 7px;
+  background: var(--rail);
+  font-weight: 500;
+  cursor: pointer;
+}
+.settings-select select:is(:disabled, [aria-disabled='true']) {
+  color: var(--muted);
+  cursor: default;
+}
+.settings-select select:enabled:not([aria-disabled='true']):hover {
+  border-color: var(--text);
+}
+.settings-select select[aria-invalid='true'] {
+  border-color: var(--danger);
 }
 .shortcut-settings {
   border-top: 1px solid var(--divider);
-  margin-top: 12px;
-  padding-top: 12px;
+  margin-top: 18px;
+  padding-top: 14px;
 }
 .shortcut-settings > button {
   margin-top: 8px;
 }
 .shortcut-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(64px, 25%) auto;
-  align-items: stretch;
-  gap: 4px 8px;
+  grid-template-columns: 98px minmax(0, 1fr);
+  align-items: center;
+  column-gap: 12px;
 }
-.shortcut-label {
-  grid-column: 1 / -1;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 0 8px;
+.shortcut-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(88px, 23%);
+  align-items: center;
+  gap: 8px;
+}
+.shortcut-field-error {
+  grid-column: 2;
 }
 .shortcut-state {
+  display: block;
   color: var(--muted);
   font-size: var(--font-meta);
+  font-weight: 400;
 }
-.shortcut-state.error {
-  color: var(--danger);
-}
-@media (max-width: 420px) {
-  .tool-options {
+@media (max-width: 500px) {
+  .tool-options,
+  .shortcut-row {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .shortcut-row {
+    row-gap: 6px;
+  }
+  .shortcut-field-error {
+    grid-column: 1;
+  }
+  .settings-body,
+  .settings-heading,
+  .settings-footer {
+    padding-inline: 14px;
   }
 }
 .dashboard-section {

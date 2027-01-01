@@ -13,6 +13,7 @@ export const popupChannels = {
   dismiss: 'popup:dismiss',
   ready: 'popup:ready',
   active: 'popup:active',
+  toolsChanged: 'popup:tools-changed',
   dashboard: 'popup:dashboard',
   navigate: 'popup:navigate',
 } as const

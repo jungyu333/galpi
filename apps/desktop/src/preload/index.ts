@@ -92,6 +92,13 @@ const popup: PopupApi = {
       ipcRenderer.off(popupChannels.active, receive)
     }
   },
+  onToolsChanged(listener) {
+    const receive = () => listener()
+    ipcRenderer.on(popupChannels.toolsChanged, receive)
+    return () => {
+      ipcRenderer.off(popupChannels.toolsChanged, receive)
+    }
+  },
 }
 const capture: CaptureApi = {
   isCapture: process.argv.includes('--galpi-capture'),

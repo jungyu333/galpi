@@ -165,13 +165,7 @@ test('keeps notes with their worktree across a branch change and hidden Electron
       await page.getByRole('button', { name: '도구 설정으로 이동' }).click()
       const settings = page.getByRole('dialog', { name: '환경 설정' })
       await settings.getByRole('combobox', { name: '기본 에디터' }).selectOption('pycharm')
-      await page.waitForFunction(
-        async () => (await window.galpi.launcher.launchSettings(false)).editor === 'pycharm',
-      )
       await settings.getByRole('combobox', { name: '기본 터미널' }).selectOption('terminal')
-      await page.waitForFunction(
-        async () => (await window.galpi.launcher.launchSettings(false)).terminal === 'terminal',
-      )
       const originalViewport = await page.evaluate(() => ({
         width: window.innerWidth,
         height: window.innerHeight,
@@ -184,12 +178,13 @@ test('keeps notes with their worktree across a branch change and hidden Electron
       const shortcutKey = shortcuts.getByRole('combobox', {
         name: '빠른 팝업 단축키 문자 또는 숫자',
       })
-      const shortcutSave = shortcuts.getByRole('button', { name: '빠른 팝업 단축키 저장' })
+      const save = settings.getByRole('button', { name: '변경사항 저장' })
+      const savePosition = await save.boundingBox()
+      expect(savePosition).not.toBeNull()
       await modifier.waitFor()
       const body = settings.locator('.settings-body')
       expect(await body.evaluate((panel) => panel.scrollWidth - panel.clientWidth)).toBe(0)
       const savedModifier = await modifier.inputValue()
-      const savedKey = await shortcutKey.inputValue()
       const conflictingModifier = await shortcuts
         .getByRole('combobox', { name: '갈피 꽂기 단축키 보조 키' })
         .inputValue()
@@ -198,10 +193,7 @@ test('keeps notes with their worktree across a branch change and hidden Electron
         .inputValue()
       await modifier.selectOption(conflictingModifier)
       await shortcutKey.selectOption(conflictingKey)
-      await shortcutKey.focus()
-      await page.keyboard.press('Tab')
-      expect(await shortcutSave.evaluate((button) => button === document.activeElement)).toBe(true)
-      await page.keyboard.press('Enter')
+      expect(await save.isDisabled()).toBe(true)
       const conflict = shortcuts.getByRole('alert').filter({ hasText: /다른 동작에 지정한 단축키/ })
       await conflict.waitFor()
       expect(
@@ -211,16 +203,32 @@ test('keeps notes with their worktree across a branch change and hidden Electron
           return box.top >= panel.top && box.bottom <= panel.bottom
         }),
       ).toBe(true)
-      expect(await modifier.inputValue()).toBe(savedModifier)
-      expect(await shortcutKey.inputValue()).toBe(savedKey)
+      expect(await modifier.inputValue()).toBe(conflictingModifier)
+      expect(await shortcutKey.inputValue()).toBe(conflictingKey)
+      const unchanged = await page.evaluate(() => window.galpi.launcher.launchSettings(false))
+      expect(unchanged.editor).not.toBe('pycharm')
+      expect(unchanged.terminal).not.toBe('terminal')
+      await modifier.selectOption(savedModifier)
+      await shortcutKey.selectOption('Z')
       const closePosition = await closeSettings.boundingBox()
       expect(closePosition).not.toBeNull()
       await body.evaluate((panel) => (panel.scrollTop = panel.scrollHeight))
       expect(await body.evaluate((panel) => panel.scrollTop)).toBeGreaterThan(0)
       expect(await closeSettings.boundingBox()).toEqual(closePosition)
+      expect(await save.boundingBox()).toEqual(savePosition)
       // Resize dismisses open tooltips. Restore the layout before focus returns to the editor.
       await page.setViewportSize(originalViewport)
-      await closeSettings.click()
+      await settings.getByRole('button', { name: '취소' }).focus()
+      await page.keyboard.press('Tab')
+      expect(await save.evaluate((button) => button === document.activeElement)).toBe(true)
+      await page.keyboard.press('Enter')
+      await settings.waitFor({ state: 'hidden' })
+      const committed = await page.evaluate(() => window.galpi.launcher.launchSettings(false))
+      expect(committed).toMatchObject({ editor: 'pycharm', terminal: 'terminal' })
+      expect(await page.evaluate(() => window.galpi.shortcuts.read())).toMatchObject({
+        kind: 'ok',
+        settings: { quickPopup: savedModifier + '+Z' },
+      })
       await expect
         .poll(() => editor.evaluate((button) => button === document.activeElement))
         .toBe(true)
