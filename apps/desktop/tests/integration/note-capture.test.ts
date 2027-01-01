@@ -11,7 +11,7 @@ import type {} from '../../src/renderer/src/shared/api/api'
 test('captures a note in the intended project and preserves it across a hidden restart', async () => {
   const root = await realpath(await mkdtemp(join(tmpdir(), 'galpi-capture-')))
   const first = '모아 서점'
-  const second = '모아 주문'
+  const second = '모아 주문 내역과 결제 결과를 검토하는 테스트 프로젝트'
   const firstRoot = join(root, first)
   const secondRoot = join(root, second)
   const entry = resolve('out/test/main/index.js')
@@ -196,6 +196,39 @@ test('captures a note in the intended project and preserves it across a hidden r
       await openCapture()
       await expect.poll(() => target.inputValue(), { timeout: 10000 }).toBe(secondId)
       expect(await input.inputValue()).toBe('')
+      const originalViewport = await capture.evaluate(() => ({
+        width: window.innerWidth,
+        height: window.innerHeight,
+      }))
+      const cancel = capture.getByRole('button', { name: '취소', exact: true })
+      const path = capture.getByText(secondRoot, { exact: true })
+      await path.waitFor()
+      expect(await target.getAttribute('aria-describedby')).toBe(await path.getAttribute('id'))
+      for (const viewport of [originalViewport, { width: 360, height: 300 }]) {
+        await capture.setViewportSize(viewport)
+        expect(await capture.evaluate(() => document.documentElement.scrollWidth)).toBe(
+          viewport.width,
+        )
+        expect(
+          await capture
+            .locator('.capture-fields')
+            .evaluate((pane) => pane.scrollWidth - pane.clientWidth),
+        ).toBe(0)
+        await expect
+          .poll(() => input.evaluate((element) => element === document.activeElement))
+          .toBe(true)
+        for (const control of [target, path, input, save, cancel]) {
+          expect(
+            await control.evaluate((element) => {
+              const box = element.getBoundingClientRect()
+              return element.contains(
+                document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2),
+              )
+            }),
+          ).toBe(true)
+        }
+      }
+      await capture.setViewportSize(originalViewport)
       for (const invalid of [
         { id: randomUUID(), text: 'Unknown project' },
         { id: secondId, text: '  ' },

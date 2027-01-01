@@ -485,7 +485,8 @@ test('reports conflicts and restores the saved shortcut while keeping the settin
   const field = await screen.findByRole<HTMLSelectElement>('combobox', {
     name: '갈피 꽂기 단축키 보조 키',
   })
-  expect(screen.getByText('미등록')).toBeTruthy()
+  const shortcut = within(screen.getByRole('group', { name: '갈피 꽂기', description: '미등록' }))
+  expect(shortcut.getByRole('combobox', { name: '갈피 꽂기 단축키 보조 키' })).toBe(field)
   fireEvent.change(field, { target: { value: 'Command+Alt' } })
   fireEvent.click(button('갈피 꽂기 단축키 저장'))
   expect((await screen.findByRole('alert')).textContent).toContain('다른 앱')
@@ -850,11 +851,11 @@ test('opens settings with no registered projects and can retry a failed rescan',
   await screen.findByText('첫 프로젝트를 등록하세요')
   fireEvent.click(button('환경 설정'))
   const settings = screen.getByRole('dialog', { name: '환경 설정' })
-  const list = within(settings)
-  const rescan = list.getByRole('button', { name: '설치된 도구 다시 찾기' })
+  const tools = within(within(settings).getByRole('region', { name: '실행 도구' }))
+  const rescan = tools.getByRole('button', { name: '설치된 도구 다시 찾기' })
   launcher.launchSettings.mockRejectedValueOnce(new Error('Scan unavailable'))
   fireEvent.click(rescan)
-  expect(await list.findByRole('alert')).toBeTruthy()
+  expect(await tools.findByRole('alert')).toBeTruthy()
   launcher.launchSettings.mockResolvedValueOnce({
     editor: 'pycharm',
     terminal: null,
@@ -862,11 +863,11 @@ test('opens settings with no registered projects and can retry a failed rescan',
   })
   fireEvent.click(rescan)
   await waitFor(() =>
-    expect(list.getByRole<HTMLSelectElement>('combobox', { name: '기본 에디터' }).value).toBe(
+    expect(tools.getByRole<HTMLSelectElement>('combobox', { name: '기본 에디터' }).value).toBe(
       'pycharm',
     ),
   )
   expect(launcher.launchSettings).toHaveBeenLastCalledWith(true)
-  expect(list.getByText('PyCharm (사용할 수 없음)')).toBeTruthy()
+  expect(tools.getByText('PyCharm (사용할 수 없음)')).toBeTruthy()
   expect(launcher.launchProject).not.toHaveBeenCalled()
 })

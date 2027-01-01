@@ -538,73 +538,113 @@ dialog code {
 .launch-actions p {
   margin-top: 8px;
 }
-.tool-options {
+.tool-settings {
+  width: min(520px, 94vw);
+  max-height: min(580px, 94dvh);
+  padding: 0;
+  overflow: hidden;
+}
+.tool-settings[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+}
+.settings-heading,
+.settings-section-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+.settings-heading {
+  padding: 10px 16px;
+  background: var(--rail);
+  border-bottom: 1px solid var(--divider);
+}
+.settings-heading h2 {
+  font-size: 18px;
+}
+.settings-body {
+  min-height: 0;
+  overflow: auto;
+  padding: 12px 16px 16px;
+  scrollbar-gutter: stable;
+}
+.settings-body section {
+  min-width: 0;
+}
+.settings-body h3 {
+  font-size: 14px;
+}
+.settings-body p {
+  margin: 8px 0 0;
+  font-size: var(--font-meta);
+}
+.settings-body p.error {
+  color: var(--danger);
+}
+.tool-options,
+.shortcut-options {
   display: grid;
   gap: 12px;
-  margin-top: 16px;
+  margin-top: 8px;
+}
+.tool-options {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 .tool-options label {
   display: grid;
   min-width: 0;
   gap: 4px;
 }
-.tool-options select {
-  min-height: 34px;
+.tool-options label > span,
+.shortcut-label > span:first-child {
+  font-weight: 600;
+}
+.settings-body select {
+  min-width: 0;
+  min-height: 36px;
   max-width: 100%;
-  padding: 6px 12px;
+  padding: 4px 8px;
   border: 1px solid var(--outline);
   border-radius: 6px;
   background: var(--canvas);
 }
-.tool-options select:disabled {
+.settings-body select:disabled {
   color: var(--muted);
-}
-.tool-settings .dialog-actions {
-  flex-wrap: wrap;
-}
-.tool-settings p {
-  margin: 12px 0 0;
-}
-.tool-settings p.error {
-  color: var(--danger);
 }
 .shortcut-settings {
   border-top: 1px solid var(--divider);
-  margin-top: 16px;
-  padding-top: 16px;
-}
-.shortcut-settings p {
-  font-size: var(--font-meta);
+  margin-top: 12px;
+  padding-top: 12px;
 }
 .shortcut-settings > button {
   margin-top: 8px;
 }
 .shortcut-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 100px) auto;
-  align-items: end;
+  grid-template-columns: minmax(0, 1fr) minmax(64px, 25%) auto;
+  align-items: stretch;
   gap: 4px 8px;
 }
-.shortcut-row select {
-  min-width: 0;
-}
-.shortcut-row > span {
+.shortcut-label {
   grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 8px;
 }
-.shortcut-row > span:not(:first-child) {
+.shortcut-state {
   color: var(--muted);
   font-size: var(--font-meta);
 }
-.shortcut-row > span.error {
+.shortcut-state.error {
   color: var(--danger);
 }
-@media (max-width: 380px) {
-  .shortcut-row {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 95px);
-  }
-  .shortcut-row button {
-    grid-column: 1 / -1;
-    justify-self: end;
+@media (max-width: 420px) {
+  .tool-options {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 .dashboard-section {

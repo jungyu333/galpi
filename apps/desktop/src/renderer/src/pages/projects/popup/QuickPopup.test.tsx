@@ -23,7 +23,7 @@ const note = (content: string, attributes: Partial<Note>): Note => ({
   ...attributes,
 })
 
-function mount(notes: Note[] = []) {
+function mount(notes: Note[] = [], ahead: number | null = null, entries = projects) {
   let signal!: (active: boolean) => void
   const subscribe = () => () => {}
   const dismiss = vi.fn().mockResolvedValue(undefined)
@@ -34,7 +34,7 @@ function mount(notes: Note[] = []) {
       ok: true,
       lastOpenedAt: 8,
     })
-  const list = vi.fn(async () => ({ kind: 'list', projects }))
+  const list = vi.fn(async () => ({ kind: 'list', projects: entries }))
   const notesList = vi.fn(async (id: string) => ({
     kind: 'notes',
     notes: id === 'first' ? [...notes] : [],
@@ -59,6 +59,7 @@ function mount(notes: Note[] = []) {
           updatedAt: 6,
           status: {
             branch: 'feat/example',
+            ahead,
             changes: { total: 2 },
             lastCommit: { title: 'Refresh the preview', time: 3 },
           },
@@ -158,6 +159,29 @@ test('shows the Git summary and pinned incomplete note, with a recent incomplete
   active(true)
   await waitFor(() => expect(screen.queryByRole('region', { name: '이어서 할 일' })).toBeNull())
   expect(notesList).toHaveBeenCalledTimes(3)
+})
+
+test.each([
+  [null, '미전송 비교 불가'],
+  [0, '미전송 0'],
+  [3, '미전송 3'],
+] as const)('shows an explicit Git status label for ahead=%s', async (ahead, label) => {
+  mount([], ahead)
+  expect(await screen.findByText(label)).toBeTruthy()
+})
+
+test('shows parent paths for matching names and keeps the actual tool name in a tooltip', async () => {
+  mount([], null, [...projects, { ...projects[0], id: 'third', path: '/other/갈피' }])
+  expect(await screen.findByRole('option', { name: '갈피 /work' })).toBeTruthy()
+  expect(screen.getByRole('option', { name: '갈피 /other' })).toBeTruthy()
+  expect(screen.getByRole('option', { name: '설계' })).toBeTruthy()
+  const editor = await screen.findByRole('button', {
+    name: '에디터 열기',
+    description: 'VS Code',
+  })
+  expect(editor.textContent).not.toContain('VS Code')
+  act(() => editor.focus())
+  expect(screen.getByRole('tooltip').textContent).toBe('VS Code')
 })
 
 test('retains search and selection on failure, then retries with the intended tool', async () => {

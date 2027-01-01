@@ -176,8 +176,39 @@ test('searches, resumes and dismisses a project using the hidden quick popup', a
       expect(await search.inputValue()).toBe('서점')
       await preview.getByText('bookstore', { exact: true }).waitFor()
       await preview.getByText('서점 카탈로그 수정', { exact: true }).waitFor()
+      await preview.getByText('미전송 비교 불가', { exact: true }).waitFor()
       await note.getByText(notesText.pinned, { exact: true }).waitFor()
       expect(await note.getByText(notesText.recent, { exact: true }).count()).toBe(0)
+      const originalViewport = await popup.evaluate(() => ({
+        width: window.innerWidth,
+        height: window.innerHeight,
+      }))
+      for (const viewport of [originalViewport, { width: 360, height: 420 }]) {
+        await popup.setViewportSize(viewport)
+        expect(await popup.evaluate(() => document.documentElement.scrollWidth)).toBe(
+          viewport.width,
+        )
+        expect(await preview.evaluate((pane) => pane.scrollWidth - pane.clientWidth)).toBe(0)
+        const controls = [
+          search,
+          selected,
+          popup.getByRole('button', { name: '에디터 열기', exact: true }),
+          popup.getByRole('button', { name: '터미널 열기', exact: true }),
+          popup.getByRole('button', { name: /대시보드/ }),
+        ]
+        for (const control of controls) {
+          expect(
+            await control.evaluate((element) => {
+              const box = element.getBoundingClientRect()
+              return element.contains(
+                document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2),
+              )
+            }),
+          ).toBe(true)
+        }
+        expect(await search.evaluate((input) => input === document.activeElement)).toBe(true)
+      }
+      await popup.setViewportSize(originalViewport)
       async function complete(id: string) {
         const result = await main.evaluate(
           ({ projectId, noteId }) => window.galpi.notes.setCompleted(projectId, noteId, true),

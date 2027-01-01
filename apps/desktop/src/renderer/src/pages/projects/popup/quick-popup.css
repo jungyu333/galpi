@@ -4,7 +4,7 @@
 
 .quick-search,
 .quick-actions {
-  padding: 12px 16px;
+  padding: 8px 12px;
   background: var(--rail);
 }
 
@@ -12,77 +12,62 @@
   display: flex;
   grid-row: 1;
   align-items: center;
-  gap: 12px;
+  gap: 8px;
   border-bottom: 1px solid var(--divider);
 }
 
 .quick-input {
-  display: flex;
   flex: 1;
   min-width: 0;
-  align-items: center;
-  gap: 8px;
-  color: var(--muted);
 }
 
-.quick-input input {
-  width: 100%;
-  min-height: 36px;
-  border: 1px solid var(--outline);
-  border-radius: 6px;
-  padding: 4px 10px;
-  background: var(--canvas);
-  color: var(--text);
-}
-
-.quick-input input::placeholder {
+.quick-search > button {
   color: var(--muted);
+  padding-inline: 6px;
 }
 
 .quick-content {
   grid-row: 2;
   display: grid;
-  grid-template-columns: minmax(180px, 38%) minmax(0, 1fr);
+  grid-template-columns: minmax(168px, 36%) minmax(0, 1fr);
   min-height: 0;
 }
 
 .quick-results {
   display: flex;
   flex-direction: column;
+  min-width: 0;
   min-height: 0;
-  padding: 12px;
   background: var(--surface);
   border-inline-end: 1px solid var(--divider);
   overflow: auto;
 }
 
-.quick-results-label {
-  display: flex;
-  justify-content: space-between;
-  margin: 0 8px 8px;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--muted);
+.quick-results:only-child {
+  grid-area: 1 / 1 / -1 / -1;
+  border: 0;
 }
 
 .quick-results > p,
 .quick-results > div[role='alert'] {
-  padding: 8px;
+  padding: 12px 16px;
+  overflow-wrap: anywhere;
 }
 
 .quick-results [role='listbox'] {
   min-height: 0;
-  overflow: auto;
+  padding: 4px 6px;
+  overscroll-behavior: contain;
   scrollbar-gutter: stable;
 }
 
 .quick-results [role='option'] {
-  padding: 6px 8px;
-  border-inline-start: 3px solid transparent;
-}
-
-.quick-results [role='option'][aria-selected='true'] {
-  border-inline-start-color: var(--action);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 40px;
+  padding: 4px 8px;
+  border-radius: 0 5px 5px 0;
 }
 
 .quick-results [role='option'] span {
@@ -99,7 +84,9 @@
 .quick-preview {
   min-width: 0;
   overflow: auto;
-  padding: 16px;
+  padding: 12px 16px;
+  outline-offset: -2px;
+  overscroll-behavior: contain;
   scrollbar-gutter: stable;
 }
 
@@ -109,30 +96,31 @@
 }
 
 .quick-path,
-.quick-status {
+.quick-status,
+.quick-git {
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--font-meta);
 }
 
 .quick-git,
 .quick-status {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 12px;
+  gap: 2px 10px;
 }
 
 .quick-git {
-  margin-top: 10px;
-  padding-block: 6px;
+  margin-top: 6px;
 }
 
 .quick-git > span:first-child {
+  color: var(--text);
   max-width: 100%;
 }
 
 .quick-commit,
 .quick-note {
-  margin-top: 12px;
+  margin-top: 8px;
   padding-top: 8px;
   border-top: 1px solid var(--divider);
 }
@@ -141,7 +129,7 @@
 .quick-note h3 {
   color: var(--muted);
   font-weight: 600;
-  font-size: 12px;
+  font-size: var(--font-meta);
 }
 
 .quick-note {
@@ -160,7 +148,7 @@
 .quick-note span {
   margin-inline-start: 8px;
   color: var(--action);
-  font-size: 12px;
+  font-size: var(--font-meta);
 }
 
 .quick-note p {
@@ -170,6 +158,8 @@
 .quick-actions {
   grid-row: 3;
   border-top: 1px solid var(--divider);
+  max-height: 50dvh;
+  overflow: auto;
 }
 
 .quick-actions:empty {
@@ -186,24 +176,27 @@
 
 .quick-feedback {
   margin-bottom: 8px;
+  overflow-wrap: anywhere;
+}
+
+.quick-buttons {
+  justify-content: flex-end;
 }
 
 .quick-buttons button {
-  min-height: 44px;
-  text-align: start;
+  min-height: 36px;
 }
 
-.quick-buttons small {
-  display: block;
-  font-size: 11px;
-  font-weight: 500;
+.quick-actions > [role='status'] {
+  color: var(--muted);
+  font-size: var(--font-meta);
 }
 
 .quick-popup kbd {
   border: 1px solid currentColor;
   border-radius: 3px;
   padding-inline: 4px;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 500;
   white-space: nowrap;
 }
@@ -217,5 +210,15 @@
   .quick-results {
     border-inline-end: 0;
     border-bottom: 1px solid var(--divider);
+  }
+
+  .quick-buttons {
+    justify-content: flex-start;
+    gap: 4px;
+  }
+
+  .quick-buttons button {
+    gap: 4px;
+    padding-inline: 6px;
   }
 }
