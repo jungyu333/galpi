@@ -218,8 +218,9 @@ test('keeps notes with their worktree across a branch change and hidden Electron
       await body.evaluate((panel) => (panel.scrollTop = panel.scrollHeight))
       expect(await body.evaluate((panel) => panel.scrollTop)).toBeGreaterThan(0)
       expect(await closeSettings.boundingBox()).toEqual(closePosition)
-      await closeSettings.click()
+      // Resize dismisses open tooltips. Restore the layout before focus returns to the editor.
       await page.setViewportSize(originalViewport)
+      await closeSettings.click()
       await expect
         .poll(() => editor.evaluate((button) => button === document.activeElement))
         .toBe(true)
