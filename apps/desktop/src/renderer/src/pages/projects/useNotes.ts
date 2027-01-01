@@ -14,6 +14,10 @@ function unwrap(result: NoteResult, projectId: string) {
   return result.notes
 }
 
+export async function readNotes(projectId: string) {
+  return unwrap(await api.notes.list(projectId), projectId)
+}
+
 async function save(command: Change) {
   const { projectId, action } = command
   if (action === 'create')
@@ -46,7 +50,7 @@ export function useNotes(projectId?: string) {
   const query = useQuery({
     queryKey: key(projectId ?? ''),
     enabled: Boolean(projectId),
-    queryFn: async () => unwrap(await api.notes.list(projectId!), projectId!),
+    queryFn: () => readNotes(projectId!),
     networkMode: 'always',
     retry: false,
     refetchOnWindowFocus: false,

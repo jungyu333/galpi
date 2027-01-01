@@ -22,7 +22,8 @@ test('only accepts named commands from the main frame and never accepts executab
     saveTool: vi.fn(),
     launchProject: vi.fn().mockResolvedValue({ ok: true, lastOpenedAt: 1 }),
   }
-  const dispose = installLauncher(window as unknown as BrowserWindow, url, api)
+  const changed = vi.fn()
+  const dispose = installLauncher(window as unknown as BrowserWindow, url, api, { changed })
   const launch = handlers.get(launchChannels.launchProject)!
   for (const args of [
     [id, 'editor', 'cmd'],
@@ -35,6 +36,10 @@ test('only accepts named commands from the main frame and never accepts executab
   expect(api.launchProject).not.toHaveBeenCalled()
   expect(api.saveTool).not.toHaveBeenCalled()
   expect(await launch(event, id, 'editor')).toEqual({ ok: true, lastOpenedAt: 1 })
+  expect(changed).toHaveBeenCalledExactlyOnceWith(id)
+  api.launchProject.mockResolvedValueOnce({ ok: false, error: 'record-failed' })
+  await launch(event, id, 'editor')
+  expect(changed).toHaveBeenCalledTimes(1)
   dispose()
   expect(handlers.size).toBe(0)
 })

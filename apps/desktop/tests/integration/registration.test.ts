@@ -29,7 +29,9 @@ test('registers only a confirmed root through the isolated desktop bridge and pr
       const page = await desktop.firstWindow({ timeout: 10000 })
       await page.getByRole('heading', { name: '갈피' }).waitFor()
       const isVisible = () =>
-        desktop.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isVisible())
+        desktop.evaluate(({ BrowserWindow }) =>
+          BrowserWindow.getAllWindows().some((window) => window.isVisible()),
+        )
       expect(await isVisible()).toBe(false)
       // Replace only the native chooser, retaining the real sender, Git and storage.
       await desktop.evaluate(({ dialog }, path) => {

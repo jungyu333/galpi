@@ -7,6 +7,8 @@ import {
   RouterProvider,
 } from '@tanstack/react-router'
 import { Projects } from '../pages/projects/Projects'
+import { QuickPopup } from '../pages/projects/popup/QuickPopup'
+import { api } from '../shared/api/api'
 
 const root = createRootRoute({
   validateSearch: (search): { project?: string } => ({
@@ -25,6 +27,14 @@ function Workspace() {
   )
 }
 
+function WorkspaceRouter() {
+  // Keep the document URL fixed for Main's sender validation.
+  const [router] = useState(() =>
+    createRouter({ routeTree: root, history: createMemoryHistory({ initialEntries: ['/'] }) }),
+  )
+  return <RouterProvider router={router} />
+}
+
 export function App() {
   const [client] = useState(
     () =>
@@ -32,13 +42,9 @@ export function App() {
         defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } },
       }),
   )
-  // Keep the document URL fixed for Main's sender validation.
-  const [router] = useState(() =>
-    createRouter({ routeTree: root, history: createMemoryHistory({ initialEntries: ['/'] }) }),
-  )
   return (
     <QueryClientProvider client={client}>
-      <RouterProvider router={router} />
+      {api.popup?.isPopup ? <QuickPopup /> : <WorkspaceRouter />}
     </QueryClientProvider>
   )
 }

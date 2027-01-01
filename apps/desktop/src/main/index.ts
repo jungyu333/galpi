@@ -15,7 +15,8 @@ import { createGitExecutor } from './infrastructure/git'
 import { createProjectService } from './modules/projects/service'
 import { createProjectRepository } from './modules/projects/repository'
 import { installStatus } from './electron/status'
-import { statusChannels } from '../shared/channels'
+import { installPopup } from './electron/popup'
+import { channels, noteChannels, statusChannels } from '../shared/channels'
 import { createStatusService } from './modules/status/service'
 import { installProjects } from './electron/projects'
 import { createWindowManager } from './electron/window'
@@ -53,15 +54,20 @@ function isAllowedRequest(requestUrl: string): boolean {
   }
 }
 
-function createMainWindow(title: string): BrowserWindow {
+function createAppWindow(title: string, popup = false): BrowserWindow {
   const window = new BrowserWindow({
-    show: showWindow,
-    width: 960,
-    height: 640,
+    show: !popup && showWindow,
+    width: popup ? 680 : 960,
+    height: popup ? 480 : 640,
+    frame: !popup,
+    resizable: !popup,
+    skipTaskbar: popup,
+    alwaysOnTop: popup,
     backgroundColor: '#f8f5ed',
     title,
     icon: isDevelopment ? devIcon : undefined,
     webPreferences: {
+      additionalArguments: popup ? ['--galpi-popup'] : [],
       preload: join(__dirname, '../preload/index.js'),
       contextIsolation: true,
       nodeIntegration: false,
@@ -201,7 +207,17 @@ async function start(): Promise<void> {
   const repository = createProjectRepository(database.client)
   const registered = await repository.list()
   if (shuttingDown) return
-  const window = createMainWindow(environment.name)
+  const window = createAppWindow(environment.name)
+  const previews = new Set<BrowserWindow>()
+  let openPending = false
+  let openPopup = () => {
+    openPending = true
+  }
+  function notify(target: BrowserWindow, channel: string, id: string) {
+    if (target.isDestroyed()) return
+    const contents = target.webContents
+    if (!contents.isDestroyed() && contents.getURL() === rendererUrl) contents.send(channel, id)
+  }
   windows.attach(window, environment.name, blackTrayIcon, whiteTrayIcon)
   const platform = process.platform
   if (platform === 'darwin' || platform === 'win32') {
@@ -209,6 +225,7 @@ async function start(): Promise<void> {
       mode: mode === 'production' ? 'production' : 'disabled',
       platform,
       registry: shortcutRegistry,
+      callbacks: { quickPopup: () => openPopup() },
     })
     drainShortcuts = shortcuts.close
     app.once('before-quit', installShortcuts(window, rendererUrl, platform, shortcuts))
@@ -233,20 +250,27 @@ async function start(): Promise<void> {
       : openTool,
   )
   drainLauncher = launcher.close
-  app.once('before-quit', installLauncher(window, rendererUrl, launcher))
+  app.once(
+    'before-quit',
+    installLauncher(window, rendererUrl, launcher, {
+      changed: (id) => previews.forEach((preview) => notify(preview, channels.changed, id)),
+    }),
+  )
   const statuses = createStatusService(
     git.readStatus,
     (id) => {
-      if (window.isDestroyed()) return
-      const contents = window.webContents
-      if (!contents.isDestroyed() && contents.getURL() === rendererUrl) {
-        contents.send(statusChannels.changed, id)
-      }
+      notify(window, statusChannels.changed, id)
+      for (const preview of previews) notify(preview, statusChannels.changed, id)
     },
     git.readHistory,
   )
   const notes = createNoteService(createNoteRepository(database.client))
-  app.once('before-quit', installNotes(window, rendererUrl, notes))
+  app.once(
+    'before-quit',
+    installNotes(window, rendererUrl, notes, {
+      changed: (id) => previews.forEach((preview) => notify(preview, noteChannels.changed, id)),
+    }),
+  )
   statuses.sync(registered)
   const disposeStatus = installStatus(window, rendererUrl, statuses)
   app.once('before-quit', () => {
@@ -258,12 +282,55 @@ async function start(): Promise<void> {
     if (!available && !shuttingDown) console.warn('Local Git is unavailable.')
   })
   const projects = createProjectService(repository, git.inspect, statuses.register)
-  app.once('before-quit', installProjects(window, rendererUrl, projects))
+  app.once(
+    'before-quit',
+    installProjects(window, rendererUrl, projects, {
+      changed: (id) => previews.forEach((preview) => notify(preview, channels.changed, id)),
+    }),
+  )
   if (isDevelopment) {
     await window.loadURL(rendererUrl)
   } else {
     await window.loadFile(rendererIndex)
   }
+  if (shuttingDown) return
+  const popup = createAppWindow(environment.name, true)
+  previews.add(popup)
+  const controller = installPopup(
+    window,
+    popup,
+    rendererUrl,
+    showWindow,
+    windows.activate,
+    (id) => Boolean(statuses.get(id)),
+    () => {
+      if (process.platform === 'darwin' && !window.isVisible()) app.hide()
+    },
+  )
+  openPopup = controller.open
+  if (openPending) openPopup()
+  const disposePopup = [
+    controller.dispose,
+    installProjects(popup, rendererUrl, projects, { readOnly: true }),
+    installNotes(popup, rendererUrl, notes, { readOnly: true }),
+    installLauncher(popup, rendererUrl, launcher, {
+      popup: true,
+      changed: (id) => {
+        notify(window, channels.changed, id)
+        notify(popup, channels.changed, id)
+      },
+    }),
+    installStatus(popup, rendererUrl, {
+      get: statuses.get,
+      refresh: statuses.refresh,
+      prioritize: statuses.prioritizePopup,
+      setVisible: (show) => statuses.setVisible(show, 'popup'),
+    }),
+  ]
+  app.once('before-quit', () => {
+    for (const dispose of disposePopup) dispose()
+  })
+  await popup.loadURL(rendererUrl)
 }
 
 void start().catch(() => {

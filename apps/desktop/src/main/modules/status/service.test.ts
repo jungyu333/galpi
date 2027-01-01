@@ -28,6 +28,24 @@ function pendingRead() {
   return { promise, resolve, reject }
 }
 
+it('refreshes on a second window opening and polls until both windows hide', async () => {
+  const read = vi.fn(async () => status)
+  const service = createStatusService(read, vi.fn())
+  service.sync(projects.slice(0, 1))
+  service.setVisible(true)
+  await vi.advanceTimersByTimeAsync(1000)
+  service.setVisible(true, 'popup')
+  await vi.advanceTimersByTimeAsync(0)
+  expect(read).toHaveBeenCalledTimes(2)
+  service.setVisible(false)
+  await vi.advanceTimersByTimeAsync(30000)
+  expect(read).toHaveBeenCalledTimes(3)
+  service.setVisible(false, 'popup')
+  await vi.advanceTimersByTimeAsync(60000)
+  expect(read).toHaveBeenCalledTimes(3)
+  service.close()
+})
+
 beforeEach(() => {
   vi.useFakeTimers()
 })

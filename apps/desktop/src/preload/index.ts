@@ -1,8 +1,11 @@
+import type { PopupApi } from '../shared/popup'
+import type { ToolKind } from '../shared/launcher'
 import type { ShortcutApi } from '../shared/shortcuts'
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 import type { NoteApi } from '../shared/notes'
 import type { StatusApi } from '../shared/status'
 import {
+  popupChannels,
   channels,
   noteChannels,
   statusChannels,
@@ -62,4 +65,25 @@ const shortcuts: ShortcutApi = {
   read: (...args) => ipcRenderer.invoke(shortcutChannels.read, ...args),
   save: (...args) => ipcRenderer.invoke(shortcutChannels.save, ...args),
 }
-contextBridge.exposeInMainWorld('galpi', { projects, status, notes, launcher, shortcuts })
+const popup: PopupApi = {
+  isPopup: process.argv.includes('--galpi-popup'),
+  open: (...args) => ipcRenderer.invoke(popupChannels.open, ...args),
+  dismiss: (...args) => ipcRenderer.invoke(popupChannels.dismiss, ...args),
+  dashboard: (...args) => ipcRenderer.invoke(popupChannels.dashboard, ...args),
+  onDashboard(listener) {
+    const receive = (_event: IpcRendererEvent, id: string, kind?: ToolKind) => listener(id, kind)
+    ipcRenderer.on(popupChannels.navigate, receive)
+    return () => {
+      ipcRenderer.off(popupChannels.navigate, receive)
+    }
+  },
+  onActive(listener) {
+    const receive = (_event: IpcRendererEvent, active: boolean) => listener(active)
+    ipcRenderer.on(popupChannels.active, receive)
+    if (popup.isPopup) void ipcRenderer.invoke(popupChannels.ready).catch(() => {})
+    return () => {
+      ipcRenderer.off(popupChannels.active, receive)
+    }
+  },
+}
+contextBridge.exposeInMainWorld('galpi', { popup, projects, status, notes, launcher, shortcuts })

@@ -12,7 +12,7 @@ const options = {
   refetchOnReconnect: false,
 } as const
 
-async function readProjects() {
+export async function readProjects() {
   const result = await api.projects.list()
   if (result.kind !== 'list') throw new Error('Project list unavailable')
   return result.projects

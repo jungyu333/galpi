@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, fireEvent, within } from '@testing-library/react'
+import { act, cleanup, render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
 import { App } from './App'
 
@@ -12,8 +12,18 @@ const projects = ['가', '나'].map((id) => ({
 }))
 function mount(items = projects) {
   const subscribe = () => () => {}
+  let onDashboard!: (id: string) => void
+  const open = vi.fn().mockResolvedValue(undefined)
   vi.stubGlobal('scrollTo', vi.fn())
   vi.stubGlobal('galpi', {
+    popup: {
+      isPopup: false,
+      open,
+      onDashboard(listener: typeof onDashboard) {
+        onDashboard = listener
+        return subscribe()
+      },
+    },
     notes: { list: async () => ({ kind: 'notes', notes: [] }), onChanged: subscribe },
     projects: { list: async () => ({ kind: 'list', projects: items }), onChanged: subscribe },
     status: {
@@ -32,6 +42,7 @@ function mount(items = projects) {
     },
   })
   render(<App />)
+  return { open, dashboard: (id: string) => act(() => onDashboard(id)) }
 }
 afterEach(() => {
   cleanup()
@@ -44,6 +55,26 @@ test('keeps the Korean wordmark and offers the first registration', async () => 
   expect(await screen.findByRole('button', { name: '프로젝트 추가' })).toBeTruthy()
   expect(screen.queryByRole('link')).toBeNull()
 })
+
+test.each([false, true])(
+  'returns focus on dashboard navigation when the list is collapsed: %s',
+  async (collapsed) => {
+    vi.stubGlobal('matchMedia', vi.fn().mockReturnValue({ matches: collapsed }))
+    const { open, dashboard } = mount([projects[0], { ...projects[1], name: '다른 프로젝트' }])
+    const popup = await screen.findByRole('button', { name: '빠른 팝업' })
+    fireEvent.click(popup)
+    expect(open).toHaveBeenCalledOnce()
+    const input = screen.getByRole('searchbox') as HTMLInputElement
+    fireEvent.change(input, { target: { value: '모아' } })
+    await screen.findByText('/작업/가/모아')
+    dashboard('나')
+    expect(await screen.findByText('/작업/나/모아')).toBeTruthy()
+    expect(input.value).toBe('')
+    const list = screen.getByRole('listbox')
+    expect(list.getAttribute('aria-activedescendant')).toBe('row-나')
+    await waitFor(() => expect(document.activeElement).toBe(collapsed ? popup : list))
+  },
+)
 test('distinguishes worktrees, respects IME composition and clears empty results', async () => {
   mount()
   const input = await screen.findByRole('searchbox')

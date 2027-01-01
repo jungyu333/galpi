@@ -191,6 +191,8 @@ test('allows normal close if the tray cannot be created or configured', () => {
   })
   first.attach()
   expect(first.close()).not.toHaveBeenCalled()
+  first.window.emit('closed')
+  expect(electron.app.quit).toHaveBeenCalledOnce()
   const second = setup()
   second.tray.setContextMenu.mockImplementationOnce(() => {
     throw Error('Unavailable')

@@ -3,7 +3,12 @@ import type { z } from 'zod'
 import { channels, projectResult, requests, type ProjectResult } from '../../shared/projects'
 import type { ProjectService } from '../modules/projects/service'
 
-export function installProjects(window: BrowserWindow, url: string, service: ProjectService) {
+export function installProjects(
+  window: BrowserWindow,
+  url: string,
+  service: ProjectService,
+  options: { readOnly?: boolean; changed?: (id: string) => void } = {},
+) {
   const contents = window.webContents
   const ipc = contents.ipc
   let generation = 0
@@ -26,6 +31,7 @@ export function installProjects(window: BrowserWindow, url: string, service: Pro
     schema: z.ZodType<T>,
     run: (args: T, current: () => boolean) => Promise<ProjectResult>,
   ) {
+    if (options.readOnly && action !== 'list') return
     ipc.handle(channels[action], async (event, ...args): Promise<ProjectResult> => {
       const started = generation
       const current = () => generation === started && isTrusted(event)
@@ -35,7 +41,10 @@ export function installProjects(window: BrowserWindow, url: string, service: Pro
         if (!parsed.success) return { kind: 'error', code: 'INVALID_REQUEST' }
         const result = projectResult.parse(await run(parsed.data, current))
         if (!current()) return { kind: 'cancelled' }
-        if (result.kind === 'registered') contents.send(channels.changed, result.project.id)
+        if (result.kind === 'registered') {
+          contents.send(channels.changed, result.project.id)
+          options.changed?.(result.project.id)
+        }
         return result
       } catch {
         return { kind: 'error', code: 'INTERNAL' }
@@ -60,7 +69,7 @@ export function installProjects(window: BrowserWindow, url: string, service: Pro
 
   function invalidate() {
     generation++
-    service.clear()
+    if (!options.readOnly) service.clear()
   }
 
   function navigate(event: { isMainFrame: boolean }) {

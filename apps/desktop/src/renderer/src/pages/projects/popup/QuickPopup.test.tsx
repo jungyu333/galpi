@@ -1,0 +1,206 @@
+// @vitest-environment jsdom
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { afterEach, expect, test, vi } from 'vitest'
+import type { LaunchResult } from '../../../../../shared/launcher'
+import type { Note } from '../../../../../shared/notes'
+import { QuickPopup } from './QuickPopup'
+
+const projects = [
+  { id: 'first', name: '갈피', workspaceId: 'default', path: '/work/갈피', lastOpenedAt: 5 },
+  { id: 'second', name: '설계', workspaceId: 'other', path: '/work/설계', lastOpenedAt: null },
+]
+
+const note = (content: string, attributes: Partial<Note>): Note => ({
+  id: content,
+  projectId: 'first',
+  content,
+  isCompleted: false,
+  isPinned: false,
+  createdAt: 0,
+  updatedAt: 0,
+  completedAt: null,
+  ...attributes,
+})
+
+function mount(notes: Note[] = []) {
+  let signal!: (active: boolean) => void
+  const subscribe = () => () => {}
+  const dismiss = vi.fn().mockResolvedValue(undefined)
+  const dashboard = vi.fn().mockResolvedValue(undefined)
+  const launchProject = vi
+    .fn<(id: string, kind: string) => Promise<LaunchResult>>()
+    .mockResolvedValue({
+      ok: true,
+      lastOpenedAt: 8,
+    })
+  const list = vi.fn(async () => ({ kind: 'list', projects }))
+  const notesList = vi.fn(async (id: string) => ({
+    kind: 'notes',
+    notes: id === 'first' ? [...notes] : [],
+  }))
+  vi.stubGlobal('galpi', {
+    popup: {
+      onActive: (listener: typeof signal) => {
+        signal = listener
+        return subscribe()
+      },
+      dismiss,
+      dashboard,
+    },
+    projects: { list, onChanged: subscribe },
+    status: {
+      get: async (id: string) => ({
+        kind: 'snapshot',
+        snapshot: {
+          id,
+          error: null,
+          refreshing: false,
+          updatedAt: 6,
+          status: {
+            branch: 'feat/example',
+            changes: { total: 2 },
+            lastCommit: { title: 'Refresh the preview', time: 3 },
+          },
+        },
+      }),
+      prioritize: vi.fn().mockResolvedValue({ kind: 'ok' }),
+      onChanged: subscribe,
+    },
+    notes: { list: notesList, onChanged: subscribe },
+    launcher: {
+      launchProject,
+      launchSettings: async () => ({
+        available: ['vscode', 'powershell'],
+        editor: 'vscode',
+        terminal: 'powershell',
+      }),
+    },
+  })
+  const client = new QueryClient()
+  render(
+    <QueryClientProvider client={client}>
+      <QuickPopup />
+    </QueryClientProvider>,
+  )
+  const active = (value: boolean) => act(() => signal(value))
+  active(true)
+  return { active, dismiss, dashboard, launchProject, list, notesList }
+}
+
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
+
+test('dismisses from outside the input without interrupting composition', () => {
+  const { dismiss } = mount()
+  screen.getByRole('combobox').blur()
+  fireEvent.keyDown(document.body, { key: 'Escape', isComposing: true })
+  expect(dismiss).not.toHaveBeenCalled()
+  fireEvent.keyDown(document.body, { key: 'Escape' })
+  expect(dismiss).toHaveBeenCalledOnce()
+})
+
+test('keeps delayed launch feedback and settings bound to the original project', async () => {
+  const { launchProject, dashboard } = mount()
+  let finish!: (result: LaunchResult) => void
+  launchProject.mockReturnValueOnce(
+    new Promise((resolve) => {
+      finish = resolve
+    }),
+  )
+  const input = screen.getByRole('combobox')
+  await screen.findByRole('option', { name: /^갈피/ })
+  fireEvent.keyDown(input, { key: 'Enter' })
+  fireEvent.keyDown(input, { key: 'ArrowDown' })
+  await act(async () => finish({ ok: false, error: 'unconfigured' }))
+  expect(screen.getByRole('alert').textContent).toContain('갈피')
+  fireEvent.click(screen.getByRole('button', { name: '도구 설정으로 이동' }))
+  expect(dashboard).toHaveBeenCalledWith('first', 'editor')
+})
+
+test('searches every workspace and opens the selected dashboard by keyboard', async () => {
+  const { dashboard, dismiss } = mount()
+  const input = screen.getByRole('combobox', { name: '프로젝트 검색' })
+  await screen.findByRole('option', { name: /^갈피/ })
+  expect(document.activeElement).toBe(input)
+  fireEvent.change(input, { target: { value: '설'.normalize('NFD') } })
+  expect(screen.getAllByRole('option')).toHaveLength(1)
+  fireEvent.keyDown(input, { key: 'Enter', altKey: true, isComposing: true })
+  fireEvent.keyDown(input, { key: 'Escape', isComposing: true })
+  expect(dashboard).not.toHaveBeenCalled()
+  expect(dismiss).not.toHaveBeenCalled()
+  fireEvent.keyDown(input, { key: 'Enter', altKey: true })
+  await waitFor(() => expect(dashboard).toHaveBeenCalledWith('second'))
+})
+
+test('shows the Git summary and pinned incomplete note, with a recent incomplete fallback', async () => {
+  const notes = [
+    note('Pinned', { isPinned: true }),
+    note('Recent', { createdAt: 9 }),
+    note('Edited', { createdAt: 2, updatedAt: 15 }),
+    note('Done', { isCompleted: true, createdAt: 12 }),
+  ]
+  const { active, notesList } = mount(notes)
+  expect(await screen.findByText('Pinned')).toBeTruthy()
+  expect(await screen.findByText('Refresh the preview')).toBeTruthy()
+  expect(screen.getByText('변경 2')).toBeTruthy()
+  expect(screen.queryByText('Recent')).toBeNull()
+  active(false)
+  notes.shift()
+  active(true)
+  await waitFor(() => expect(screen.queryByText('Pinned')).toBeNull())
+  expect(await screen.findByText('Recent')).toBeTruthy()
+  expect(screen.queryByText('Edited')).toBeNull()
+  active(false)
+  notes.splice(0, 2)
+  active(true)
+  await waitFor(() => expect(screen.queryByRole('region', { name: '이어서 할 일' })).toBeNull())
+  expect(notesList).toHaveBeenCalledTimes(3)
+})
+
+test('retains search and selection on failure, then retries with the intended tool', async () => {
+  const { launchProject, dismiss, active } = mount()
+  launchProject.mockResolvedValueOnce({ ok: false, error: 'unconfigured' })
+  const input = screen.getByRole('combobox', { name: '프로젝트 검색' }) as HTMLInputElement
+  await screen.findByRole('option', { name: /^설계/ })
+  fireEvent.change(input, { target: { value: '설' } })
+  fireEvent.keyDown(input, { key: 'Enter' })
+  expect((await screen.findByRole('alert')).textContent).toContain(
+    '기본 도구가 지정되지 않았습니다',
+  )
+  expect(input.value).toBe('설')
+  expect(screen.getByRole('option', { selected: true }).textContent).toContain('설계')
+  expect(dismiss).not.toHaveBeenCalled()
+  fireEvent.keyDown(input, { key: 'Enter', shiftKey: true })
+  await waitFor(() => expect(dismiss).toHaveBeenCalledOnce())
+  expect(launchProject.mock.calls).toEqual([
+    ['second', 'editor'],
+    ['second', 'terminal'],
+  ])
+  active(false)
+  active(true)
+  expect(input.value).toBe('')
+})
+
+test('reports a recent activity write failure after the tool hides the popup', async () => {
+  const { launchProject, active, dismiss } = mount()
+  let complete!: (result: LaunchResult) => void
+  launchProject.mockReturnValueOnce(new Promise((resolve) => (complete = resolve)))
+  const input = screen.getByRole('combobox', { name: '프로젝트 검색' }) as HTMLInputElement
+  await screen.findByRole('option', { name: /^설계/ })
+  fireEvent.change(input, { target: { value: '설' } })
+  fireEvent.keyDown(input, { key: 'Enter' })
+  active(false)
+  await act(async () => complete({ ok: false, error: 'record-failed' }))
+  active(true)
+  expect(input.value).toBe('')
+  const warning = await screen.findByRole('alert')
+  expect(warning.textContent).toContain('설계')
+  expect(warning.textContent).toContain('최근 활동을 저장하지 못했습니다')
+  expect(dismiss).not.toHaveBeenCalled()
+  active(false)
+  active(true)
+  expect(screen.queryByRole('alert')).toBeNull()
+})

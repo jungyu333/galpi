@@ -23,30 +23,39 @@ test('keeps the hidden main window on close and activation until explicit quit',
     desktop = await launchHidden(root)
     const page = await desktop.firstWindow({ timeout: 10000 })
     await page.getByRole('heading', { name: '갈피' }).waitFor({ timeout: 5000 })
-    const initial = await desktop.evaluate(({ BrowserWindow }) => {
-      const window = BrowserWindow.getAllWindows()[0]
-      return { id: window.id, visible: window.isVisible() }
-    })
-    expect(initial.visible).toBe(false)
+    await expect.poll(() => desktop?.windows().length, { timeout: 10000 }).toBe(2)
+    const main = await desktop.browserWindow(page)
+    const mainId = await main.evaluate((window) => window.id)
+    const initial = await desktop.evaluate(({ BrowserWindow }) =>
+      BrowserWindow.getAllWindows()
+        .map((window) => ({ id: window.id, visible: window.isVisible() }))
+        .sort((a, b) => a.id - b.id),
+    )
+    expect(initial).toHaveLength(2)
+    expect(initial.every((window) => !window.visible)).toBe(true)
     for (const action of ['close', 'activate', 'second-instance']) {
-      const state = await desktop.evaluate(async ({ app, BrowserWindow }, action) => {
-        if (action === 'close') {
-          const window = BrowserWindow.getAllWindows()[0]
-          const closed = new Promise<boolean>((resolve) => {
-            window.once('close', (event) => resolve(event.defaultPrevented))
-          })
-          window.close()
-          if (!(await closed)) return []
-        }
-        if (action === 'activate') app.emit('activate', {}, false)
-        if (action === 'second-instance') app.emit('second-instance', {}, [], '', {})
-        return BrowserWindow.getAllWindows().map((window) => ({
-          id: window.id,
-          visible: window.isVisible(),
-        }))
-      }, action)
-      expect(state, action).toEqual([initial])
-      expect(desktop.windows()).toEqual([page])
+      const state = await desktop.evaluate(
+        async ({ app, BrowserWindow }, { action, mainId }) => {
+          if (action === 'close') {
+            const window = BrowserWindow.fromId(mainId)
+            if (!window) throw new Error('Missing main window')
+            const closed = new Promise<boolean>((resolve) => {
+              window.once('close', (event) => resolve(event.defaultPrevented))
+            })
+            window.close()
+            if (!(await closed)) return []
+          }
+          if (action === 'activate') app.emit('activate', {}, false)
+          if (action === 'second-instance') app.emit('second-instance', {}, [], '', {})
+          return BrowserWindow.getAllWindows()
+            .map((window) => ({ id: window.id, visible: window.isVisible() }))
+            .sort((a, b) => a.id - b.id)
+        },
+        { action, mainId },
+      )
+      expect(state, action).toEqual(initial)
+      expect(desktop.windows()).toContain(page)
+      expect(desktop.windows()).toHaveLength(2)
     }
     const exited = once(desktop.process(), 'exit')
     await desktop.close()
@@ -72,9 +81,12 @@ test('isolates concurrent windows and exposes no system bridge', async () => {
       logs: app.getPath('logs'),
     }))
     expect(paths.name).toBe('Galpi Test')
+    await expect.poll(() => desktop.windows().length, { timeout: 10000 }).toBe(2)
     expect(
-      await desktop.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isVisible()),
-    ).toBe(false)
+      await desktop.evaluate(({ BrowserWindow }) =>
+        BrowserWindow.getAllWindows().every((window) => !window.isVisible()),
+      ),
+    ).toBe(true)
     expect(await realpath(join(paths.data, '..'))).toBe(await realpath(root))
     expect(await realpath(paths.session)).toBe(await realpath(join(paths.data, 'session')))
     expect(await realpath(paths.logs)).toBe(await realpath(join(paths.data, 'logs')))
@@ -105,6 +117,7 @@ test('isolates concurrent windows and exposes no system bridge', async () => {
     expect(await page.evaluate(() => Object.keys(window.galpi).sort())).toEqual([
       'launcher',
       'notes',
+      'popup',
       'projects',
       'shortcuts',
       'status',
@@ -226,8 +239,9 @@ test('isolates concurrent windows and exposes no system bridge', async () => {
 
     const initial = page.url()
     // Observe the navigation outcome in Main before checking the visible document.
-    const outcome = await running[0].evaluate(async ({ BrowserWindow }) => {
-      const contents = BrowserWindow.getAllWindows()[0].webContents
+    const main = await running[0].browserWindow(page)
+    const outcome = await main.evaluate(async (window) => {
+      const contents = window.webContents as Electron.WebContents
       const completed = new Promise<string>((resolve) => {
         contents.once('will-frame-navigate', (event) => {
           if (event.defaultPrevented) resolve('blocked')
@@ -242,7 +256,7 @@ test('isolates concurrent windows and exposes no system bridge', async () => {
     expect(['blocked', 'restored']).toContain(outcome)
     await page.getByRole('heading', { name: '갈피' }).waitFor({ timeout: 3000 })
     expect(page.url()).toBe(initial)
-    expect(running[0].windows()).toHaveLength(1)
+    expect(running[0].windows()).toHaveLength(2)
   } finally {
     await Promise.all(running.map((desktop) => desktop.close()))
     await rm(root, { recursive: true, force: true, maxRetries: 3 })

@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
 import type { Note, NoteApi } from '../../../../shared/notes'
-import type { LaunchSettings } from '../../../../shared/launcher'
+import type { LaunchSettings, ToolKind } from '../../../../shared/launcher'
 import type { ShortcutApi, ShortcutSettings } from '../../../../shared/shortcuts'
 import { Projects } from './Projects'
 
@@ -92,7 +92,14 @@ function setup(
       .mockResolvedValue({ kind: 'ok', settings: shortcutSettings }),
     save: vi.fn<ShortcutApi['save']>(),
   }
+  let onDashboard!: (id: string, kind?: ToolKind) => void
   vi.stubGlobal('galpi', {
+    popup: {
+      onDashboard: (listener: typeof onDashboard) => {
+        onDashboard = listener
+        return () => {}
+      },
+    },
     shortcuts,
     notes,
     status,
@@ -112,6 +119,7 @@ function setup(
     listeners,
     launcher,
     projectApi,
+    dashboard: (id: string, kind?: ToolKind) => act(() => onDashboard(id, kind)),
     select: (id: string) => component.rerender(view(id)),
   }
 }
@@ -330,6 +338,53 @@ function setupDialog() {
     this.open = false
   }
 }
+
+test('keeps settings and note drafts when navigating from the popup during a shortcut save', async () => {
+  setupDialog()
+  const { dashboard, select, shortcuts } = setup()
+  let finish!: () => void
+  shortcuts.save.mockReturnValueOnce(
+    new Promise((resolve) => {
+      finish = () =>
+        resolve({
+          kind: 'ok',
+          settings: { ...shortcutSettings, note: 'Control+Shift+J' },
+        })
+    }),
+  )
+  await screen.findByText(/첫 갈피/)
+  fireEvent.click(button('갈피 꽂기'))
+  fireEvent.change(screen.getByRole('textbox', { name: '갈피 내용' }), {
+    target: { value: '팝업 호출 전에 작성한 초안' },
+  })
+  fireEvent.click(button('환경 설정'))
+  const dialog = screen.getByRole('dialog')
+  const field = await screen.findByRole('combobox', { name: '갈피 꽂기 단축키 보조 키' })
+  const popupModifier = screen.getByRole('combobox', { name: '빠른 팝업 단축키 보조 키' })
+  fireEvent.change(popupModifier, { target: { value: 'Control+Alt' } })
+  const popupKey = screen.getByRole<HTMLSelectElement>('combobox', {
+    name: '빠른 팝업 단축키 문자 또는 숫자',
+  })
+  fireEvent.change(popupKey, { target: { value: '7' } })
+  fireEvent.change(field, { target: { value: 'Control+Shift' } })
+  fireEvent.click(button('갈피 꽂기 단축키 저장'))
+  dashboard('b')
+  select('b')
+  await screen.findByText('/work/b', { selector: 'p.path' })
+  expect(screen.getByRole('dialog')).toBe(dialog)
+  expect(popupKey.value).toBe('7')
+  fireEvent.click(button('닫기'))
+  expect(screen.getByRole('dialog')).toBe(dialog)
+  dashboard('b', 'terminal')
+  expect(screen.getByRole('dialog')).toBe(dialog)
+  await act(async () => finish())
+  expect(screen.getByText('갈피 꽂기 단축키를 저장했습니다.')).toBeTruthy()
+  expect(popupKey.value).toBe('7')
+  fireEvent.click(button('닫기'))
+  select('a')
+  const draft = screen.getByRole<HTMLInputElement>('textbox', { name: '갈피 내용' })
+  expect(draft.value).toBe('팝업 호출 전에 작성한 초안')
+})
 
 test('saves and clears shortcuts separately without registering them in development', async () => {
   setupDialog()
