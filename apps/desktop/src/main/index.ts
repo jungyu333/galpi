@@ -8,7 +8,7 @@ import { createNoteRepository } from './modules/notes/repository'
 import { createNoteService } from './modules/notes/service'
 import { isAbsolute, join, relative, sep } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { app, BrowserWindow, Menu, session, dialog, shell } from 'electron'
+import { app, BrowserWindow, Menu, session, dialog, shell, screen } from 'electron'
 import { prepareDirectories, resolveEnvironment, shouldShowWindow } from './app/environment'
 import { openDatabase } from './infrastructure/database'
 import { createGitExecutor } from './infrastructure/git'
@@ -60,8 +60,9 @@ function createAppWindow(
   role: 'main' | 'popup' | 'capture' = 'main',
 ): BrowserWindow {
   const compact = role !== 'main'
+  const workArea = screen.getPrimaryDisplay().workArea
   const size = {
-    main: { width: 960, height: 640 },
+    main: { width: Math.min(1100, workArea.width), height: Math.min(780, workArea.height) },
     popup: { width: 680, height: 480 },
     capture: { width: 560, height: 340 },
   }

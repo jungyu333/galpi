@@ -5,6 +5,7 @@ import { afterEach, expect, test, vi } from 'vitest'
 import type { Note, NoteApi } from '../../../../shared/notes'
 import type { LaunchSettings, ToolKind } from '../../../../shared/launcher'
 import type { ShortcutApi, ShortcutSettings } from '../../../../shared/shortcuts'
+import type { GitStatus, StatusApi } from '../../../../shared/status'
 import { Projects } from './Projects'
 
 const projects = ['a', 'b'].map((id) => ({
@@ -44,7 +45,9 @@ function setup(
   initial: Note[] = [],
   initialProjects = projects,
   firstSettings?: Promise<LaunchSettings>,
+  fixtures: { gitStatus?: GitStatus; footerShortcuts?: ShortcutSettings } = {},
 ) {
+  const { gitStatus, footerShortcuts = shortcutSettings } = fixtures
   const client = new QueryClient()
   const listeners = new Set<(id: string) => void>()
   const notes = {
@@ -61,9 +64,16 @@ function setup(
     },
   }
   const status = {
-    get: vi.fn(async (id: string) => ({
+    get: vi.fn<StatusApi['get']>(async (id) => ({
       kind: 'snapshot',
-      snapshot: { id, status: null, error: 'DENIED', updatedAt: null, refreshing: false, history },
+      snapshot: {
+        id,
+        status: gitStatus ?? null,
+        error: gitStatus ? null : 'DENIED',
+        updatedAt: gitStatus ? 1000 : null,
+        refreshing: false,
+        history,
+      },
     })),
     prioritize: vi.fn(async () => ({ kind: 'ok' })),
     onChanged: () => () => {},
@@ -87,13 +97,12 @@ function setup(
   }
   if (firstSettings) launcher.launchSettings.mockReturnValueOnce(firstSettings)
   const shortcuts = {
-    read: vi
-      .fn<ShortcutApi['read']>()
-      .mockResolvedValue({ kind: 'ok', settings: shortcutSettings }),
+    read: vi.fn<ShortcutApi['read']>().mockResolvedValue({ kind: 'ok', settings: footerShortcuts }),
     save: vi.fn<ShortcutApi['save']>(),
   }
   let onDashboard!: (id: string, kind?: ToolKind) => void
   vi.stubGlobal('galpi', {
+    capture: { open: vi.fn() },
     popup: {
       onDashboard: (listener: typeof onDashboard) => {
         onDashboard = listener
@@ -134,6 +143,51 @@ test('shows history independently of a failed status and an empty note list', as
   expect(screen.getByText('1234567')).toBeTruthy()
   expect(await screen.findByText(/첫 갈피/)).toBeTruthy()
   expect(button('갈피 꽂기')).toBeTruthy()
+})
+
+test.each([
+  [1, '미전송 1'],
+  [0, '미전송 0'],
+  [null, '미전송 비교 불가'],
+] as const)('gives the upstream count an explicit label when ahead is %s', async (ahead, label) => {
+  setup([], projects, undefined, {
+    gitStatus: {
+      ahead,
+      branch: 'feature/payment',
+      detached: false,
+      unborn: false,
+      operation: null,
+      lastCommit: null,
+      changes: { modified: 1, added: 2, deleted: 3, conflicted: 4, total: 10 },
+    },
+  })
+  const git = await screen.findByRole('region', { name: 'Git 상태' })
+  expect(await within(git).findByText(label, { exact: true })).toBeTruthy()
+  const row = screen.getAllByRole('option')[0]
+  if (ahead === null) expect(within(row).getByTitle('미전송 비교 불가').textContent).toContain('–')
+  else if (ahead === 0) expect(row.textContent).not.toContain('미전송')
+  else expect(within(row).getByTitle('미전송 커밋').textContent).toContain('1')
+  expect(screen.queryByRole('region', { name: 'Git 변경 내역' })).toBeNull()
+})
+
+test.each([
+  ['win32', 'Control+Alt+K', 'Ctrl+Alt+K'],
+  ['darwin', 'Command+Shift+K', '⌘⇧K'],
+] as const)('shows only registered footer shortcuts on %s', async (platform, quickPopup, hint) => {
+  setup([], projects, undefined, {
+    footerShortcuts: {
+      ...shortcutSettings,
+      mode: 'production',
+      platform,
+      quickPopup,
+      active: ['quickPopup'],
+      conflicts: ['note'],
+    },
+  })
+  const searchPopup = within(screen.getByRole('button', { name: /검색.*빠른 팝업/ }))
+  expect(await searchPopup.findByText(hint, { selector: 'kbd' })).toBeTruthy()
+  const capture = screen.getByRole('button', { name: '빠른 갈피 꽂기' })
+  expect(capture.querySelector('kbd')).toBeNull()
 })
 
 test('preserves the input on save failure and skips IME and duplicate submissions', async () => {
@@ -181,6 +235,7 @@ test('keeps drafts per project and sends the visible project id during a filtere
 test('edits, pins and completes a note, preserving the controls after reordering', async () => {
   const { notes } = setup([note])
   const edited = { ...note, content: '수정된 갈피' }
+  expect(await screen.findByText('미완료 1', { exact: true })).toBeTruthy()
   notes.update.mockResolvedValueOnce(notesResult([edited]))
   fireEvent.click(await screen.findByRole('button', { name: '수정' }))
   fireEvent.change(screen.getByRole('textbox'), { target: { value: edited.content } })
@@ -198,6 +253,7 @@ test('edits, pins and completes a note, preserving the controls after reordering
   await waitFor(() => expect(screen.queryByRole('button', { name: '고정 해제' })).toBeNull())
   expect(notes.setCompleted).toHaveBeenCalledWith('a', 'n', true)
   expect(screen.getByRole('checkbox').getAttribute('aria-checked')).toBe('true')
+  expect(await screen.findByText('미완료 0', { exact: true })).toBeTruthy()
   expect(button('갈피 꽂기')).toBeTruthy()
 })
 

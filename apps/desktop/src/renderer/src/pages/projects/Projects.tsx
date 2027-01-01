@@ -7,8 +7,10 @@ import {
   type KeyboardEvent,
 } from 'react'
 import type { ToolKind } from '../../../../shared/launcher'
+import type { ShortcutAction, ShortcutSettings } from '../../../../shared/shortcuts'
 import { api } from '../../shared/api/api'
 import { Button } from '../../shared/ui/Button'
+import { TooltipButton } from '../../shared/ui/TooltipButton'
 import { filterProjects, parentPath, recentActivity } from './model'
 import { useProjects } from './useProjects'
 import { useNotes } from './useNotes'
@@ -39,6 +41,21 @@ function Brand() {
     </h1>
   )
 }
+function shortcutHint(settings: ShortcutSettings | undefined, action: ShortcutAction) {
+  const key = settings?.[action]
+  if (!key || !settings?.active.includes(action)) return null
+  const label =
+    settings.platform === 'darwin'
+      ? key
+          .replace('Command', '⌘')
+          .replace('Control', '⌃')
+          .replace('Shift', '⇧')
+          .replace('Alt', '⌥')
+          .replaceAll('+', '')
+      : key.replace('Control', 'Ctrl')
+  return <kbd>{label}</kbd>
+}
+
 type Props = { selected?: string; select: (id: string) => void }
 export function Projects({ selected, select }: Props) {
   const { projects, snapshots, loading, failed, reload, refresh, prioritize } = useProjects()
@@ -48,6 +65,22 @@ export function Projects({ selected, select }: Props) {
     kind?: ToolKind
   }>()
   const settingsButton = useRef<HTMLButtonElement>(null)
+  const [shortcuts, setShortcuts] = useState<ShortcutSettings>()
+  useEffect(() => {
+    if (settingsEntry || !api.shortcuts) return
+    let current = true
+    void api.shortcuts.read().then(
+      (result) => {
+        if (current) setShortcuts(result.kind === 'ok' ? result.settings : undefined)
+      },
+      () => {
+        if (current) setShortcuts(undefined)
+      },
+    )
+    return () => {
+      current = false
+    }
+  }, [settingsEntry])
   const popupButton = useRef<HTMLButtonElement>(null)
   const restore = useRef<HTMLButtonElement | undefined>(undefined)
   const [search, setSearch] = useState('')
@@ -182,21 +215,24 @@ export function Projects({ selected, select }: Props) {
     }
   }
   const selectedState = current && snapshots.get(current.id)
-  const label = stateLabel(selectedState)
   return (
-    <main className={showDetail && current ? 'show-detail' : ''}>
+    <main className={showDetail && current ? 'dashboard show-detail' : 'dashboard'}>
       <header className="flex items-center gap-4">
         <Brand />
-        <span className="workspace">기본 작업 공간</span>
-        <Button
-          ref={settingsButton}
+        <TooltipButton
+          buttonRef={settingsButton}
+          tooltip="환경 설정"
+          aria-label="환경 설정"
           variant="secondary"
           className="settings-button"
           aria-haspopup="dialog"
           onClick={(event) => openSettings(event.currentTarget)}
         >
-          환경 설정
-        </Button>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="m10 2-.6 2.4-2 .9L5 4 2.5 8l2 1.8v4.4l-2 1.8L5 20l2.4-1.3 2 .9L10 22h4l.6-2.4 2-.9L19 20l2.5-4-2-1.8V9.8l2-1.8L19 4l-2.4 1.3-2-.9L14 2Z" />
+            <circle cx="12" cy="12" r="3.5" />
+          </svg>
+        </TooltipButton>
       </header>
       {settingsEntry && (
         <ToolSettings
@@ -251,39 +287,38 @@ export function Projects({ selected, select }: Props) {
       {projects.length > 0 && (
         <div className="panes">
           <aside>
-            <h2>
-              프로젝트 <span>{projects.length}</span>
-            </h2>
-            <div className="search">
-              <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
-                <circle cx="7" cy="7" r="5" />
-                <path d="M11 11L15 15" />
-              </svg>
-              <input
-                data-slot="input"
-                ref={input}
-                type="search"
-                placeholder="프로젝트 검색"
-                aria-label="프로젝트 검색"
-                value={search}
-                onChange={(e) => change(e.target.value)}
-                onKeyDown={key}
-                aria-controls="results"
-                aria-activedescendant={active ? 'row-' + active.id : undefined}
-              />
-              {search && (
-                <button
-                  type="button"
-                  aria-label="검색 초기화"
-                  title="검색 초기화"
-                  onClick={() => {
-                    change('')
-                    input.current?.focus()
-                  }}
-                >
-                  ×
-                </button>
-              )}
+            <div className="search-panel">
+              <div className="search">
+                <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+                  <circle cx="7" cy="7" r="5" />
+                  <path d="M11 11L15 15" />
+                </svg>
+                <input
+                  data-slot="input"
+                  ref={input}
+                  type="search"
+                  placeholder="프로젝트 검색"
+                  aria-label="프로젝트 검색"
+                  value={search}
+                  onChange={(e) => change(e.target.value)}
+                  onKeyDown={key}
+                  aria-controls="results"
+                  aria-activedescendant={active ? 'row-' + active.id : undefined}
+                />
+                {search && (
+                  <button
+                    type="button"
+                    aria-label="검색 초기화"
+                    title="검색 초기화"
+                    onClick={() => {
+                      change('')
+                      input.current?.focus()
+                    }}
+                  >
+                    ×
+                  </button>
+                )}
+              </div>
             </div>
             <div
               role="listbox"
@@ -313,17 +348,31 @@ export function Projects({ selected, select }: Props) {
                   >
                     <div className="flex justify-between items-center gap-2">
                       <strong className="truncate">{project.name}</strong>
-                      {status && (
+                      {status && (status.changes.total > 0 || status.ahead !== 0) && (
                         <span className="shrink-0 numbers">
-                          <span className={status.changes.total ? 'changed' : ''}>
-                            변경 {status.changes.total}
-                          </span>
-                          <span
-                            className="ahead"
-                            aria-label={'미전송 ' + (status.ahead ?? '비교 불가')}
-                          >
-                            ↑ {status.ahead ?? '–'}
-                          </span>
+                          {status.changes.total > 0 && (
+                            <span className="changed" title="변경 파일">
+                              <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+                                <path d="M3 1.5h6l4 4v9H3zM9 2v4h4M6 9h4M6 11.5h3" />
+                              </svg>
+                              <span className="sr-only">변경 파일 </span>
+                              {status.changes.total}
+                            </span>
+                          )}
+                          {status.ahead === null ? (
+                            <span className="ahead" title="미전송 비교 불가">
+                              <span aria-hidden="true">↑ –</span>
+                              <span className="sr-only">미전송 비교 불가</span>
+                            </span>
+                          ) : (
+                            status.ahead > 0 && (
+                              <span className="ahead" title="미전송 커밋">
+                                <span aria-hidden="true">↑</span>
+                                <span className="sr-only">미전송 커밋 </span>
+                                {status.ahead}
+                              </span>
+                            )
+                          )}
                         </span>
                       )}
                     </div>
@@ -331,19 +380,14 @@ export function Projects({ selected, select }: Props) {
                       <div className="mono parent">{parentPath(project.path)}</div>
                     )}
                     <div className="flex justify-between items-center gap-2 muted">
-                      {status && <span className="mono truncate">{branch(status)}</span>}
+                      {status && !state && <span className="mono truncate">{branch(status)}</span>}
                       {state && <span className={snapshot?.error ? 'error' : ''}>{state}</span>}
-                      {!state && lastActivity != null && (
+                      {lastActivity != null && (
                         <time aria-label={'최근 활동 ' + dateLabel(lastActivity)}>
                           {activity(lastActivity)}
                         </time>
                       )}
                     </div>
-                    {state && lastActivity != null && (
-                      <time className="muted" aria-label={'최근 활동 ' + dateLabel(lastActivity)}>
-                        {activity(lastActivity)}
-                      </time>
-                    )}
                   </div>
                 )
               })}
@@ -381,28 +425,25 @@ export function Projects({ selected, select }: Props) {
       )}
       <footer className="flex items-center gap-2">
         <span>프로젝트 {results.length}개</span>
-        {current && (
-          <span className="truncate">
-            {label ||
-              (selectedState?.updatedAt != null
-                ? '마지막 확인 ' + dateLabel(selectedState.updatedAt)
-                : '')}
-          </span>
-        )}
         {(api.popup || api.capture) && (
           <div className="ml-auto flex flex-wrap justify-end gap-2">
             {api.popup && (
               <Button
                 ref={popupButton}
+                aria-label="검색 · 빠른 팝업"
                 variant="secondary"
                 onClick={() => void openUtilityWindow('popup')}
               >
-                빠른 팝업
+                검색 {shortcutHint(shortcuts, 'quickPopup')}
               </Button>
             )}
             {api.capture && (
-              <Button variant="secondary" onClick={() => void openUtilityWindow('capture')}>
-                빠른 갈피 꽂기
+              <Button
+                variant="secondary"
+                aria-label="빠른 갈피 꽂기"
+                onClick={() => void openUtilityWindow('capture')}
+              >
+                갈피 꽂기 {shortcutHint(shortcuts, 'note')}
               </Button>
             )}
             {windowError && (

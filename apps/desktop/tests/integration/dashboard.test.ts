@@ -1,5 +1,7 @@
 import { execFileSync } from 'node:child_process'
-import { mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
+import { randomUUID } from 'node:crypto'
+import { cp, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
+import { DatabaseSync } from 'node:sqlite'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { _electron as electron, type ElectronApplication } from 'playwright'
@@ -269,6 +271,169 @@ test('keeps notes with their worktree across a branch change and hidden Electron
       await hidden(second)
     } finally {
       await second.close()
+    }
+  } finally {
+    await rm(root, { recursive: true, force: true, maxRetries: 3 })
+  }
+}, 60000)
+
+test('aligns the independent scroll areas and keeps dashboard controls fixed with 50 projects', async () => {
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'galpi-dashboard-')))
+  const main = resolve('out/test/main/index.js')
+  const env = {
+    ...Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^GIT_/i.test(key))),
+    GIT_CONFIG_NOSYSTEM: '1',
+    GIT_CONFIG_GLOBAL: join(root, 'config'),
+    TMPDIR: root,
+    TEMP: root,
+    TMP: root,
+    GALPI_SHOW_TEST_WINDOW: '0',
+  }
+  const launch = (entry: string) => electron.launch({ args: [entry], env, timeout: 15000 })
+  const git = (...args: string[]) => execFileSync('git', args, { cwd: root, env })
+  const names = Array.from({ length: 50 }, (_, index) => `검수 프로젝트 ${index + 1}`)
+  const repo = join(root, names[0])
+  try {
+    git('init', '-q', '-b', 'main', repo)
+    for (let index = 1; index <= 20; index++)
+      git(
+        '-C',
+        repo,
+        '-c',
+        'user.name=Tester',
+        '-c',
+        'user.email=test@example.invalid',
+        'commit',
+        '--allow-empty',
+        '-qm',
+        `Dashboard commit ${index}`,
+      )
+    for (const name of names.slice(1)) await cp(repo, join(root, name), { recursive: true })
+
+    const seed = await launch(main)
+    let profile: string
+    try {
+      const page = await seed.firstWindow({ timeout: 10000 })
+      await page.getByRole('heading', { name: '갈피', level: 1 }).waitFor({ timeout: 10000 })
+      const state = await seed.evaluate(({ app, BrowserWindow }) => ({
+        profile: app.getPath('userData'),
+        visible: BrowserWindow.getAllWindows().some((window) => window.isVisible()),
+      }))
+      expect(state.visible).toBe(false)
+      profile = await realpath(state.profile)
+      expect(resolve(profile, '..')).toBe(root)
+    } finally {
+      await seed.close()
+    }
+    const database = join(profile, 'database')
+    const db = new DatabaseSync(join(database, 'galpi.sqlite'))
+    try {
+      const workspace = db.prepare('SELECT id FROM Workspace WHERE isDefault = 1').get()
+      if (typeof workspace?.id !== 'string') throw new Error('Missing default workspace')
+      const insert = db.prepare(`
+        INSERT INTO Project (id, workspaceId, name, path, normalizedPath, lastOpenedAt, updatedAt)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
+      `)
+      for (const [index, name] of names.entries()) {
+        const path = join(root, name)
+        insert.run(
+          randomUUID(),
+          workspace.id,
+          name,
+          path,
+          path,
+          index === 0 ? Date.now() : null,
+          Date.now(),
+        )
+      }
+    } finally {
+      db.close()
+    }
+
+    const entry = join(root, 'dashboard-fixture.cjs')
+    await writeFile(
+      entry,
+      `
+const { app } = require('electron')
+const fs = require('node:fs')
+const path = require('node:path')
+app.once('ready', () => {
+  const data = app.getPath('userData')
+  if (fs.realpathSync(path.dirname(data)) !== fs.realpathSync(__dirname) || !path.basename(data).startsWith('galpi-test-')) {
+    throw new Error('Expected a fresh test profile')
+  }
+  fs.cpSync(${JSON.stringify(database)}, path.join(data, 'database'), { recursive: true, force: false, errorOnExist: true })
+})
+require(${JSON.stringify(main)})
+`,
+    )
+
+    const desktop = await launch(entry)
+    try {
+      const page = await desktop.firstWindow({ timeout: 10000 })
+      page.setDefaultTimeout(10000)
+      await desktop.evaluate(({ BrowserWindow }) => {
+        for (const window of BrowserWindow.getAllWindows()) {
+          if (window.isVisible()) throw Error('Expected a hidden window at startup')
+          window.once('show', () => Reflect.set(window, 'wasShown', true))
+        }
+      })
+      await page.setViewportSize({ width: 1084, height: 741 })
+      const search = page.getByRole('searchbox', { name: '프로젝트 검색' })
+      const list = page.getByRole('listbox', { name: '프로젝트 목록' })
+      const detail = page.locator('.detail-feed')
+      await expect.poll(() => list.getByRole('option').count()).toBe(names.length)
+      await page.getByRole('heading', { level: 2, name: names[0], exact: true }).waitFor()
+      await detail.getByText('Dashboard commit 20', { exact: true }).waitFor()
+      // Hidden windows do not poll Git until a user requests a refresh.
+      await page.getByRole('button', { name: '새로고침', exact: true }).click()
+      await page
+        .getByRole('region', { name: 'Git 상태' })
+        .getByText('미전송 비교 불가', { exact: true })
+        .waitFor()
+      await page.evaluate(() => document.fonts.ready.then(() => undefined))
+
+      const top = async () =>
+        page.evaluate(() =>
+          ['.search', '.project-head', '.detail-title h2', '.detail .path', 'footer'].map(
+            (selector) => document.querySelector(selector)?.getBoundingClientRect().top,
+          ),
+        )
+      const start = await top()
+      const listBounds = await list.boundingBox()
+      const detailBounds = await detail.boundingBox()
+      expect(listBounds?.y).toBeCloseTo(detailBounds?.y ?? -1, 0)
+      expect(await list.evaluate((el) => el.scrollHeight)).toBeGreaterThan(
+        await list.evaluate((el) => el.clientHeight),
+      )
+      expect(await detail.evaluate((el) => el.scrollHeight)).toBeGreaterThan(
+        await detail.evaluate((el) => el.clientHeight),
+      )
+      await list.evaluate((el) => (el.scrollTop = el.scrollHeight))
+      expect(await list.evaluate((el) => el.scrollTop)).toBeGreaterThan(0)
+      expect(await detail.evaluate((el) => el.scrollTop)).toBe(0)
+      expect(await top()).toEqual(start)
+      const listScroll = await list.evaluate((el) => el.scrollTop)
+
+      await detail.focus()
+      await page.keyboard.press('PageDown')
+      await expect.poll(() => detail.evaluate((el) => el.scrollTop)).toBeGreaterThan(0)
+      expect(await detail.evaluate((el) => el === document.activeElement)).toBe(true)
+      expect(await list.evaluate((el) => el.scrollTop)).toBe(listScroll)
+      expect(await top()).toEqual(start)
+
+      await search.fill(names.at(-1)!)
+      await expect.poll(() => list.getByRole('option').count()).toBe(1)
+      expect(await list.getByRole('option').first().innerText()).toContain(names.at(-1)!)
+      expect(
+        await desktop.evaluate(({ BrowserWindow }) =>
+          BrowserWindow.getAllWindows().some(
+            (window) => window.isVisible() || Reflect.get(window, 'wasShown') === true,
+          ),
+        ),
+      ).toBe(false)
+    } finally {
+      await desktop.close()
     }
   } finally {
     await rm(root, { recursive: true, force: true, maxRetries: 3 })

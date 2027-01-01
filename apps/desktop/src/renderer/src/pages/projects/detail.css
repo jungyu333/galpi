@@ -1,0 +1,154 @@
+.panes .detail {
+  display: grid;
+  grid-row: 1 / -1;
+  grid-template-rows: subgrid;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+  --detail-inset: 32px;
+}
+
+.detail .project-head {
+  display: grid;
+  grid-template-rows: auto auto;
+  align-content: safe center;
+  min-height: min(var(--dashboard-head, 98px), 45dvh);
+  max-height: 45dvh;
+  padding: 8px var(--detail-inset) 4px;
+  overflow: auto;
+  border-bottom: 1px solid var(--divider);
+}
+
+.detail .project-head .detail-title {
+  align-items: flex-start;
+  gap: 6px 16px;
+}
+
+.detail .project-identity {
+  flex: 1 1 174px;
+  min-width: 0;
+}
+
+.detail .project-head .path {
+  margin: 1px 0 0;
+  overflow-wrap: anywhere;
+}
+
+.detail .project-head .back {
+  margin-bottom: 3px;
+}
+
+.detail .project-git {
+  color: var(--muted);
+  font-size: var(--font-meta);
+}
+
+.detail .project-git-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 12px;
+}
+
+.detail .project-git-line .git-branch {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  gap: 8px;
+  color: var(--text);
+}
+
+.detail .project-git-line .branch {
+  overflow-wrap: anywhere;
+}
+
+.detail .project-git-line button {
+  min-height: 32px;
+  padding: 0 4px;
+  background: transparent;
+  border-color: transparent;
+  font-size: inherit;
+}
+
+.detail .project-git-line button:hover,
+.detail .project-git-line button:focus-visible {
+  background: var(--surface);
+}
+
+.detail .project-git-line .git-change {
+  gap: 2px;
+  color: var(--text);
+}
+
+.detail .project-git-line .git-change svg {
+  width: 14px;
+  height: 14px;
+}
+
+.detail .project-git-line .git-refresh {
+  display: inline-flex;
+  align-items: center;
+  margin-inline-start: auto;
+  gap: 3px;
+}
+
+.detail .project-git > p {
+  margin: 3px 0 1px;
+}
+
+.detail .detail-feed {
+  min-height: 0;
+  padding: 0 var(--detail-inset) 18px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  scroll-padding-block: 12px;
+}
+
+.detail .detail-feed:focus-visible {
+  outline-offset: -2px;
+}
+
+.detail .git-breakdown {
+  margin-top: 14px;
+  padding: 10px 12px;
+  border-radius: 6px;
+  background: var(--surface);
+  font-size: var(--font-meta);
+}
+
+.detail .git-breakdown p {
+  margin: 3px 0 0;
+}
+
+.detail .git-file-counts {
+  display: flex;
+  gap: 4px 12px;
+  flex-wrap: wrap;
+  margin-top: 4px;
+}
+
+.detail .detail-feed .note-count {
+  white-space: nowrap;
+}
+
+@media (max-width: 770px) {
+  .panes .detail {
+    --detail-inset: 18px;
+  }
+}
+
+@media (max-width: 554px) {
+  .detail .project-head .detail-title {
+    align-items: center;
+  }
+
+  .detail .project-head .back {
+    flex: none;
+  }
+
+  .detail .project-head .launch-actions {
+    flex-basis: 100%;
+  }
+}

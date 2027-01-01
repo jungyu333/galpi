@@ -74,7 +74,8 @@ test.each([false, true])(
   async (collapsed) => {
     vi.stubGlobal('matchMedia', vi.fn().mockReturnValue({ matches: collapsed }))
     const { open, dashboard } = mount([projects[0], { ...projects[1], name: '다른 프로젝트' }])
-    const popup = await screen.findByRole('button', { name: '빠른 팝업' })
+    const popup = await screen.findByRole('button', { name: '검색 · 빠른 팝업' })
+    expect(popup.textContent?.trim()).toBe('검색')
     fireEvent.click(popup)
     expect(open).toHaveBeenCalledOnce()
     const input = screen.getByRole('searchbox') as HTMLInputElement

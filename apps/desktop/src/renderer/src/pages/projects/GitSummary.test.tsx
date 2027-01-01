@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, fireEvent } from '@testing-library/react'
+import { cleanup, render, screen, fireEvent, within } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
 import type { GitStatus, StatusSnapshot } from '../../../../shared/status'
 import { GitSummary } from './GitSummary'
@@ -36,16 +36,24 @@ function show(changes: Partial<GitStatus>, override: Partial<StatusSnapshot> = {
 }
 test('keeps previous counts and commit on timeout and allows retry', () => {
   const refresh = show({}, { error: 'TIMEOUT' })
-  for (const text of ['변경 10', '수정 1', '추가 2', '삭제 3', '충돌 4', '미전송 커밋 0', '결제'])
-    expect(screen.getByText(text)).toBeTruthy()
+  expect(screen.getByText('미전송 0', { exact: true })).toBeTruthy()
+  expect(screen.getByText('결제')).toBeTruthy()
   expect(screen.getByRole('status').textContent).toMatch(/시간 초과.*이전 결과.*마지막 확인/)
-  expect(screen.getByText(/마지막 fetch/)).toBeTruthy()
+  const change = screen.getByRole('button', { name: '변경 10' })
+  expect(change.getAttribute('aria-expanded')).toBe('false')
+  expect(screen.queryByRole('region', { name: 'Git 변경 내역' })).toBeNull()
+  fireEvent.click(change)
+  const details = within(screen.getByRole('region', { name: 'Git 변경 내역' }))
+  for (const text of ['수정 1', '추가 2', '삭제 3', '충돌 4', '미전송 커밋 0개'])
+    expect(details.getByText(text)).toBeTruthy()
+  expect(details.getByText(/마지막 fetch/)).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: '새로고침' }))
   expect(refresh).toHaveBeenCalledOnce()
 })
 test('distinguishes an unborn branch without upstream from zero', () => {
   show({ unborn: true, ahead: null, lastCommit: null })
-  expect(screen.getByText(/비교 불가/)).toBeTruthy()
+  expect(screen.getByText('미전송 비교 불가', { exact: true })).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: '변경 10' }))
   expect(screen.getByText(/추적 브랜치가 없거나/)).toBeTruthy()
   expect(screen.getByText(/아직 커밋/)).toBeTruthy()
 })

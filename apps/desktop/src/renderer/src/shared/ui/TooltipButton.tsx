@@ -26,12 +26,12 @@ function placeTooltip(button: HTMLElement, tooltip: HTMLElement) {
 }
 
 type Props = Omit<ComponentProps<typeof Button>, 'ref'> & {
-  buttonRef: RefObject<HTMLButtonElement | null>
+  buttonRef?: RefObject<HTMLButtonElement | null>
   tooltip?: string
 }
 
 export function TooltipButton({
-  buttonRef,
+  buttonRef: externalRef,
   tooltip,
   'aria-describedby': describedBy,
   onFocus,
@@ -42,6 +42,8 @@ export function TooltipButton({
   ...props
 }: Props) {
   const id = useId()
+  const internalRef = useRef<HTMLButtonElement>(null)
+  const buttonRef = externalRef ?? internalRef
   const tip = useRef<HTMLSpanElement>(null)
   const interaction = useRef({ focused: false, triggerHovered: false, tooltipHovered: false })
   const closeTimer = useRef<number>(undefined)
