@@ -3,6 +3,7 @@ import type { LauncherApi } from '../../../../shared/launcher'
 import type { NoteApi } from '../../../../shared/notes'
 import type { StatusApi } from '../../../../shared/status'
 import type { ProjectApi } from '../../../../shared/projects'
+import type { PopupApi } from '../../../../shared/popup'
 
 declare global {
   interface Window {
@@ -12,11 +13,15 @@ declare global {
       notes: NoteApi
       launcher: LauncherApi
       shortcuts: ShortcutApi
+      popup: PopupApi
     }
   }
 }
 
 export const api = {
+  get popup() {
+    return window.galpi.popup
+  },
   get shortcuts() {
     return window.galpi.shortcuts
   },

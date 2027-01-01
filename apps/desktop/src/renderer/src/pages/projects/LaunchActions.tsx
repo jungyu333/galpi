@@ -4,7 +4,7 @@ import { Button } from '../../shared/ui/Button'
 import { kindLabels } from './ToolSettings'
 import type { useLauncher } from './useLauncher'
 
-const messages: Record<LaunchError, string> = {
+export const launchMessages: Record<LaunchError, string> = {
   'missing-project': '등록된 작업 트리를 열 수 없습니다. 프로젝트 경로와 접근 권한을 확인하세요.',
   'git-unavailable': 'Git을 찾을 수 없습니다. Git 설치 환경을 확인하고 갈피를 다시 시작하세요.',
   'git-failed': 'Git에서 작업 트리를 확인하지 못했습니다. 저장소 상태를 확인한 뒤 다시 시도하세요.',
@@ -73,7 +73,7 @@ export function LaunchActions({
       {feedback && error && (
         <div className="flex items-center gap-2 flex-wrap">
           <p className="error" role="alert">
-            {messages[error]}
+            {launchMessages[error]}
           </p>
           {showSettings && (
             <Button

@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process'
 import { mkdir, mkdtemp, realpath, rename, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
+import { setTimeout as delay } from 'node:timers/promises'
 import { _electron as electron } from 'playwright'
 import { expect, test } from 'vitest'
 
@@ -54,9 +55,10 @@ test('registers, searches and refreshes worktrees through the hidden desktop UI'
       const page = await desktop.firstWindow({ timeout: 10000 })
       page.setDefaultTimeout(10000)
       await desktop.evaluate(({ BrowserWindow }) => {
-        const win = BrowserWindow.getAllWindows()[0]
-        if (win.isVisible()) throw Error('Expected a hidden window at startup')
-        win.once('show', () => Reflect.set(win, 'wasShown', true))
+        for (const window of BrowserWindow.getAllWindows()) {
+          if (window.isVisible()) throw Error('Expected a hidden window at startup')
+          window.once('show', () => Reflect.set(window, 'wasShown', true))
+        }
       })
       const button = (name: string) => page.getByRole('button', { name, exact: true })
       const add = button('프로젝트 추가')
@@ -134,7 +136,21 @@ test('registers, searches and refreshes worktrees through the hidden desktop UI'
         )
       }, second)
       const moved = join(root, 'moved')
-      await rename(other, moved)
+      // Windows can retain a Git process's working-directory handle briefly after completion.
+      for (let attempt = 0; ; attempt++) {
+        try {
+          await rename(other, moved)
+          break
+        } catch (error) {
+          if (
+            process.platform !== 'win32' ||
+            (error as NodeJS.ErrnoException).code !== 'EBUSY' ||
+            attempt === 8
+          )
+            throw error
+          await delay(100)
+        }
+      }
       await button('새로고침').click()
       await page
         .getByText(/폴더 없음/)
@@ -172,10 +188,11 @@ test('registers, searches and refreshes worktrees through the hidden desktop UI'
         await heading(second).waitFor()
       }
       expect(
-        await desktop.evaluate(({ BrowserWindow }) => {
-          const win = BrowserWindow.getAllWindows()[0]
-          return win.isVisible() || Reflect.get(win, 'wasShown') === true
-        }),
+        await desktop.evaluate(({ BrowserWindow }) =>
+          BrowserWindow.getAllWindows().some(
+            (window) => window.isVisible() || Reflect.get(window, 'wasShown') === true,
+          ),
+        ),
       ).toBe(false)
     } finally {
       await desktop.close()

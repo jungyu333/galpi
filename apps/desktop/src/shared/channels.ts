@@ -1,3 +1,12 @@
+export const popupChannels = {
+  open: 'popup:open',
+  dismiss: 'popup:dismiss',
+  ready: 'popup:ready',
+  active: 'popup:active',
+  dashboard: 'popup:dashboard',
+  navigate: 'popup:navigate',
+} as const
+
 export const launchChannels = {
   launchSettings: 'launcher:settings',
   saveTool: 'launcher:save',

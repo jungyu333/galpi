@@ -25,6 +25,9 @@ export function createStatusService(
   // Only feed a bounded number of reads to the shared Git runner so waiting
   // projects can still move up when the selection or viewport changes.
   const queued = new Set<Job>()
+  const windows = new Set<'main' | 'popup'>()
+  let popupSelection: string | null = null
+  let popupResults = new Set<string>()
   let active = 0
   let selected: string | null = null
   let visible = new Set<string>()
@@ -41,8 +44,9 @@ export function createStatusService(
 
   function priority({ entry, manual }: Job) {
     if (manual) return 0
-    if (entry.snapshot.id === selected) return 1
-    return visible.has(entry.snapshot.id) ? 2 : 3
+    if (entry.snapshot.id === popupSelection) return 1
+    if (entry.snapshot.id === selected || popupResults.has(entry.snapshot.id)) return 2
+    return visible.has(entry.snapshot.id) ? 3 : 4
   }
 
   function drain() {
@@ -256,13 +260,27 @@ export function createStatusService(
       if (entry) refreshHistory(entry, false)
       drain()
     },
-    setVisible(show: boolean) {
-      if (closed || show === Boolean(timer)) return
+    prioritizePopup(id: string | null, ids: string[]) {
+      if (!windows.has('popup')) return
+      popupSelection = id
+      popupResults = new Set(ids)
+      drain()
+    },
+    setVisible(show: boolean, source: 'main' | 'popup' = 'main') {
+      if (closed || windows.has(source) === show) return
       if (show) {
+        windows.add(source)
+        clearInterval(timer)
         timer = setInterval(() => refreshAll(false), refreshInterval)
         refreshAll(true)
         return
       }
+      windows.delete(source)
+      if (source === 'popup') {
+        popupSelection = null
+        popupResults.clear()
+      }
+      if (windows.size) return
       clearInterval(timer)
       timer = undefined
       for (const job of queued) {

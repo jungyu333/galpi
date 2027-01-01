@@ -108,10 +108,9 @@ export function ShortcutSettings({
           {settings.mode === 'disabled' ? (
             <p>개발·테스트 환경에서는 단축키를 등록하지 않습니다.</p>
           ) : (
-            settings.active.length === 0 &&
-            settings.conflicts.length === 0 && (
-              <p>기능 준비 중 · 저장한 단축키는 아직 등록되지 않습니다.</p>
-            )
+            <p>
+              빠른 팝업에서 Enter로 에디터, Shift+Enter로 터미널, Alt+Enter로 대시보드를 엽니다.
+            </p>
           )}
           <div className="tool-options">
             {(['quickPopup', 'note'] as const).map((action) => {
@@ -183,10 +182,13 @@ export function ShortcutSettings({
                     <span className="error">등록할 수 없습니다. 다른 조합을 선택하세요.</span>
                   ) : (
                     settings.mode === 'production' &&
-                    settings.active.length > 0 &&
                     settings[action] && (
                       <span>
-                        {settings.active.includes(action) ? '등록됨' : '기능 준비 중 · 미등록'}
+                        {settings.active.includes(action)
+                          ? '등록됨'
+                          : action === 'note'
+                            ? '기능 준비 중 · 미등록'
+                            : '미등록'}
                       </span>
                     )
                   )}

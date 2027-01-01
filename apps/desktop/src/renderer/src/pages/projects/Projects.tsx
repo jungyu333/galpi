@@ -1,5 +1,13 @@
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
+import {
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+} from 'react'
 import type { ToolKind } from '../../../../shared/launcher'
+import { api } from '../../shared/api/api'
 import { Button } from '../../shared/ui/Button'
 import { filterProjects, parentPath, recentActivity } from './model'
 import { useProjects } from './useProjects'
@@ -40,11 +48,13 @@ export function Projects({ selected, select }: Props) {
     kind?: ToolKind
   }>()
   const settingsButton = useRef<HTMLButtonElement>(null)
+  const popupButton = useRef<HTMLButtonElement>(null)
   const restore = useRef<HTMLButtonElement | undefined>(undefined)
   const [search, setSearch] = useState('')
   const [preview, setPreview] = useState<string>()
   const [cursor, setCursor] = useState<string>()
   const [showDetail, setShowDetail] = useState(false)
+  const [popupError, setPopupError] = useState(false)
   const input = useRef<HTMLInputElement>(null)
   const list = useRef<HTMLDivElement>(null)
   const results = filterProjects(projects, snapshots, search)
@@ -102,19 +112,52 @@ export function Projects({ selected, select }: Props) {
       return
     document.getElementById('row-' + active.id)?.scrollIntoView?.({ block: 'nearest' })
   }, [active?.id, ids, showDetail])
-  const [focusProject, setFocusProject] = useState<string>()
+  const [focusProject, setFocusProject] = useState<{ id: string; fromPopup?: boolean }>()
   useEffect(() => {
-    if (!current || focusProject !== current.id) return
-    document.querySelector<HTMLElement>('.detail h2')?.focus()
-    document.getElementById('row-' + current.id)?.scrollIntoView?.({ block: 'nearest' })
+    if (!current || focusProject?.id !== current.id) return
+    const collapsed = window.matchMedia?.('(max-width: 554px)').matches
+    if (focusProject.fromPopup && collapsed) {
+      popupButton.current?.focus()
+    } else {
+      if (focusProject.fromPopup) list.current?.focus({ preventScroll: true })
+      else document.querySelector<HTMLElement>('.detail h2')?.focus()
+      document.getElementById('row-' + current.id)?.scrollIntoView?.({ block: 'nearest' })
+    }
     setFocusProject(undefined)
   }, [focusProject, current])
   function choose(id: string) {
     setCursor(id)
     select(id)
     setShowDetail(true)
-    if (window.matchMedia?.('(max-width: 554px)').matches) setFocusProject(id)
+    if (window.matchMedia?.('(max-width: 554px)').matches) setFocusProject({ id })
   }
+  const navigateFromPopup = useEffectEvent((id: string, kind?: ToolKind) => {
+    change('')
+    choose(id)
+    const trigger = settingsButton.current
+    if (settingsEntry) {
+      // Navigation can update behind a modal with an unsaved or pending change.
+      setFocusProject(undefined)
+      return
+    }
+    if (kind && trigger) {
+      setFocusProject(undefined)
+      openSettings(trigger, kind)
+    } else {
+      setFocusProject({ id, fromPopup: true })
+    }
+  })
+  useEffect(() => api.popup?.onDashboard((id, kind) => navigateFromPopup(id, kind)), [])
+
+  async function openPopup() {
+    setPopupError(false)
+    try {
+      await api.popup.open()
+    } catch {
+      setPopupError(true)
+    }
+  }
+
   function change(value: string) {
     setFocusProject(undefined)
     setSearch(value)
@@ -187,7 +230,7 @@ export function Projects({ selected, select }: Props) {
               change('')
               choose(id)
               reload()
-              setFocusProject(id)
+              setFocusProject({ id })
             }}
           />
         )}
@@ -336,7 +379,7 @@ export function Projects({ selected, select }: Props) {
           )}
         </div>
       )}
-      <footer className="flex items-center justify-between gap-2">
+      <footer className="flex items-center gap-2">
         <span>프로젝트 {results.length}개</span>
         {current && (
           <span className="truncate">
@@ -345,6 +388,19 @@ export function Projects({ selected, select }: Props) {
                 ? '마지막 확인 ' + dateLabel(selectedState.updatedAt)
                 : '')}
           </span>
+        )}
+        {api.popup && (
+          <div className="ml-auto shrink-0">
+            <Button
+              ref={popupButton}
+              variant="secondary"
+              className="quick-open"
+              onClick={() => void openPopup()}
+            >
+              빠른 팝업
+            </Button>
+            {popupError && <p role="alert">빠른 팝업을 열지 못했습니다. 다시 시도하세요.</p>}
+          </div>
         )}
       </footer>
     </main>

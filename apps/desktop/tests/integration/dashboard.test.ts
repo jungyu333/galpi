@@ -35,19 +35,21 @@ test('keeps notes with their worktree across a branch change and hidden Electron
     const page = await desktop.firstWindow({ timeout: 10000 })
     page.setDefaultTimeout(10000)
     await desktop.evaluate(({ BrowserWindow }) => {
-      const win = BrowserWindow.getAllWindows()[0]
-      if (win.isVisible()) throw Error('Visible window')
-      win.once('show', () => Reflect.set(win, 'wasShown', true))
+      for (const window of BrowserWindow.getAllWindows()) {
+        if (window.isVisible()) throw Error('Visible window')
+        window.once('show', () => Reflect.set(window, 'wasShown', true))
+      }
     })
     await page.getByRole('heading', { name: '갈피', level: 1 }).waitFor()
     return page
   }
   async function hidden(desktop: ElectronApplication) {
     expect(
-      await desktop.evaluate(({ BrowserWindow }) => {
-        const win = BrowserWindow.getAllWindows()[0]
-        return win.isVisible() || Reflect.get(win, 'wasShown') === true
-      }),
+      await desktop.evaluate(({ BrowserWindow }) =>
+        BrowserWindow.getAllWindows().some(
+          (window) => window.isVisible() || Reflect.get(window, 'wasShown') === true,
+        ),
+      ),
     ).toBe(false)
   }
   try {

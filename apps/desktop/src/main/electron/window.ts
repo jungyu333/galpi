@@ -90,11 +90,17 @@ export function createWindowManager(visible: boolean) {
         if (process.platform === 'win32') tray.on('click', activate)
       } catch {
         disposeTray()
+        // A hidden popup keeps window-all-closed from firing after the main window closes.
+        main.once('closed', quitWithoutTray)
         console.warn('Galpi could not initialize the tray.')
         return
       }
     }
     main.on('close', hide)
+  }
+
+  function quitWithoutTray() {
+    app.quit()
   }
 
   function disposeTray() {
@@ -110,6 +116,7 @@ export function createWindowManager(visible: boolean) {
     dispose() {
       disposed = true
       window?.off('close', hide)
+      window?.off('closed', quitWithoutTray)
       window = undefined
       disposeTray()
     },

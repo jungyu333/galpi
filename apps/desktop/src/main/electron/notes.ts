@@ -8,12 +8,14 @@ export function installNotes(
   window: BrowserWindow,
   url: string,
   service: { execute(command: NoteCommand): Promise<NoteResult> },
+  options: { readOnly?: boolean; changed?: (id: string) => void } = {},
 ) {
   const contents = window.webContents
   const ipc = contents.ipc
   let disposed = false
   const invalid = { kind: 'error', code: 'INVALID_REQUEST' } as const
   for (const action of actions) {
+    if (options.readOnly && action !== 'list') continue
     ipc.handle(noteChannels[action], async (event, ...args): Promise<NoteResult> => {
       try {
         if (
@@ -43,6 +45,7 @@ export function installNotes(
             contents.mainFrame.url === url
           ) {
             contents.send(noteChannels.changed, command.projectId)
+            options.changed?.(command.projectId)
           }
         } catch {
           // A frame can disappear after commit. Never report a saved note as failed.
