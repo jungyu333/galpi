@@ -1,3 +1,5 @@
+export const settingsChannels = { save: 'settings:save' } as const
+
 export const captureChannels = {
   open: 'capture:open',
   ready: 'capture:ready',

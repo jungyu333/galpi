@@ -1,4 +1,4 @@
-import { createLaunchRepository } from './modules/launcher/repository'
+import { createLaunchRepository, saveProfileSettings } from './modules/launcher/repository'
 import { createLauncher } from './modules/launcher/service'
 import { installLauncher } from './electron/launcher'
 import { discoverTools, openTool } from './platform/launcher'
@@ -325,7 +325,19 @@ async function start(): Promise<void> {
       },
     })
     drainShortcuts = shortcuts.close
-    app.once('before-quit', installShortcuts(window, rendererUrl, platform, shortcuts))
+    app.once(
+      'before-quit',
+      installShortcuts(window, rendererUrl, platform, shortcuts, {
+        save({ editor, terminal, ...keys }) {
+          const tools = { ...(editor && { editor }), ...(terminal && { terminal }) }
+          return launcher.withSettings(tools, (resolved) =>
+            shortcuts.applySettings(keys, (changes) =>
+              saveProfileSettings(database.client, resolved, changes),
+            ),
+          )
+        },
+      }),
+    )
   }
   app.once(
     'before-quit',

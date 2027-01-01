@@ -8,8 +8,12 @@ import projectSql from '../../prisma/migrations/0003_project/migration.sql?raw'
 import noteSql from '../../prisma/migrations/0004_note/migration.sql?raw'
 import { openDatabase } from '../../src/main/infrastructure/database'
 import { migrate } from '../../src/main/infrastructure/database/migrate'
-import { createLaunchRepository } from '../../src/main/modules/launcher/repository'
+import {
+  createLaunchRepository,
+  saveProfileSettings,
+} from '../../src/main/modules/launcher/repository'
 import { createProjectRepository } from '../../src/main/modules/projects/repository'
+import { createShortcutRepository } from '../../src/main/modules/shortcuts/repository'
 
 const m2 = [
   { version: 1, sql: profileSql },
@@ -116,6 +120,75 @@ test('persists separate defaults and clears a deleted tool reference', async () 
     expect(await repository.defaults()).toEqual({ editor: null, terminal: 'terminal' })
   } finally {
     await reopened.close()
+  }
+})
+
+test('persists launch defaults and explicit shortcut opt-outs together across reopen', async () => {
+  const directory = await mkdtemp(join(inject('projectStorageRoot'), 'settings-save-'))
+  const storage = await openDatabase(directory)
+  try {
+    await saveProfileSettings(
+      storage.client,
+      { editor: { ...editor, args: [] }, terminal: { ...terminal, args: [] } },
+      { quickPopup: null },
+    )
+    await saveProfileSettings(storage.client, {}, { note: 'Control+Alt+N' })
+  } finally {
+    await storage.close()
+  }
+
+  const reopened = await openDatabase(directory)
+  try {
+    expect(await createLaunchRepository(reopened.client).defaults()).toEqual({
+      editor: 'pycharm',
+      terminal: 'terminal',
+    })
+    expect(await createShortcutRepository(reopened.client, 'win32').read()).toEqual({
+      quickPopup: null,
+      note: 'Control+Alt+N',
+    })
+  } finally {
+    await reopened.close()
+  }
+})
+
+test('rolls back tool inserts and metadata changes when the settings row write fails', async () => {
+  const directory = await mkdtemp(join(inject('projectStorageRoot'), 'settings-rollback-'))
+  const storage = await openDatabase(directory)
+  try {
+    const repository = createLaunchRepository(storage.client)
+    await repository.save('editor', { ...editor, args: [] })
+    await storage.client.$executeRaw`
+      CREATE TRIGGER reject_settings_test BEFORE UPDATE OF noteShortcut ON ProfileSettings
+        BEGIN SELECT RAISE(ABORT, 'test write failure'); END
+    `
+    const write = () =>
+      saveProfileSettings(
+        storage.client,
+        {
+          editor: { ...editor, executable: '/tools/Replacement', args: [] },
+          terminal: { ...terminal, args: [] },
+        },
+        { note: null },
+      )
+    await expect(write()).rejects.toThrow()
+    expect(await repository.defaults()).toEqual({ editor: 'pycharm', terminal: null })
+    expect(
+      await storage.client.launchTool.findMany({ select: { key: true, executable: true } }),
+    ).toEqual([{ key: editor.id, executable: editor.executable }])
+    expect(await createShortcutRepository(storage.client, 'win32').read()).toEqual({
+      quickPopup: 'Control+Shift+K',
+      note: 'Control+Shift+J',
+    })
+    await storage.client.$executeRaw`DROP TRIGGER reject_settings_test`
+    await write()
+    expect(await repository.defaults()).toEqual({ editor: 'pycharm', terminal: 'terminal' })
+    expect(await storage.client.profileSettings.findFirstOrThrow()).toMatchObject({
+      quickPopupShortcut: null,
+      noteShortcut: '',
+    })
+  } finally {
+    await storage.close()
   }
 })
 

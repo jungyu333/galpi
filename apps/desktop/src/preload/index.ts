@@ -2,6 +2,7 @@ import type { CaptureApi } from '../shared/capture'
 import type { PopupApi } from '../shared/popup'
 import type { ToolKind } from '../shared/launcher'
 import type { ShortcutApi } from '../shared/shortcuts'
+import type { SettingsApi } from '../shared/settings'
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 import type { NoteApi } from '../shared/notes'
 import type { StatusApi } from '../shared/status'
@@ -13,6 +14,7 @@ import {
   statusChannels,
   launchChannels,
   shortcutChannels,
+  settingsChannels,
 } from '../shared/channels'
 import type { LauncherApi } from '../shared/launcher'
 import type { ProjectApi } from '../shared/projects'
@@ -63,6 +65,9 @@ const launcher: LauncherApi = {
   saveTool: (...args) => ipcRenderer.invoke(launchChannels.saveTool, ...args),
   launchProject: (...args) => ipcRenderer.invoke(launchChannels.launchProject, ...args),
 }
+const settings: SettingsApi = {
+  save: (...args) => ipcRenderer.invoke(settingsChannels.save, ...args),
+}
 const shortcuts: ShortcutApi = {
   read: (...args) => ipcRenderer.invoke(shortcutChannels.read, ...args),
   save: (...args) => ipcRenderer.invoke(shortcutChannels.save, ...args),
@@ -103,6 +108,7 @@ const capture: CaptureApi = {
   },
 }
 contextBridge.exposeInMainWorld('galpi', {
+  ...(!popup.isPopup && !capture.isCapture ? { settings } : {}),
   capture,
   popup,
   projects,

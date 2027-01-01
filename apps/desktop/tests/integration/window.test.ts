@@ -126,9 +126,11 @@ test('isolates concurrent windows and exposes no system bridge', async () => {
       'notes',
       'popup',
       'projects',
+      'settings',
       'shortcuts',
       'status',
     ])
+    expect(await page.evaluate(() => Object.keys(window.galpi.settings ?? {}))).toEqual(['save'])
     expect(await page.evaluate(() => Object.keys(window.galpi.capture).sort())).toEqual([
       'cancel',
       'isCapture',
