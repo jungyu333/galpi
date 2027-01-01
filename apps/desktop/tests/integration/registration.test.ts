@@ -64,6 +64,7 @@ test('registers only a confirmed root through the isolated desktop bridge and pr
         snapshot: {
           id,
           status: { branch: 'main', unborn: true, lastCommit: null },
+          history: { commits: [], refreshing: false, error: null },
           updatedAt: expect.any(Number),
           refreshing: false,
           error: null,
@@ -113,11 +114,13 @@ test('registers only a confirmed root through the isolated desktop bridge and pr
           notified: id,
           removed: [],
         })
+        // Status and history finish independently. Snapshot both before moving the other worktree.
         await waitForStatus(id).toMatchObject({
           kind: 'snapshot',
           snapshot: {
             id,
             status: { branch: 'changed', unborn: false, lastCommit: { title: 'initial' } },
+            history: { commits: [{ title: 'initial' }], refreshing: false, error: null },
             refreshing: false,
             error: null,
           },
